@@ -37,6 +37,11 @@ async def save_series(title, poster_file_id, description, seasons_data, keywords
 
 # normal searching.. first code
 
+
+
+
+
+
 # async def search_series(keyword):
 #     keyword = keyword.strip().lower()
 
@@ -74,13 +79,14 @@ async def search_series(keyword):
         title = series.get("title_lower", "").lower()
         keywords = [k.lower() for k in series.get("keywords", [])]
 
+        found = False
+
         # Match title both ways
         if title and (
             keyword in title or
             title in keyword
         ):
-            matched.append(series)
-            continue
+            found = True
 
         # Match keywords both ways
         for kw in keywords:
@@ -88,8 +94,11 @@ async def search_series(keyword):
                 keyword in kw or
                 kw in keyword
             ):
-                matched.append(series)
+                found = True
                 break
+
+        if found:
+            matched.append(series)
 
     # Remove duplicates
     unique_results = []
