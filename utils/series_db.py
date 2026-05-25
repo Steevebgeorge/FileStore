@@ -25,15 +25,15 @@ async def save_series(title, poster_file_id, description, seasons_data, keywords
     )
 
 # ── Search series by keyword ───────────────────────────────────────────────────
-# async def search_series(keyword):
-#     keyword = keyword.strip().lower()
-#     cursor = series_col.find({
-#         "$or": [
-#             {"keywords": {"$regex": keyword, "$options": "i"}},
-#             {"title_lower": {"$regex": keyword, "$options": "i"}}
-#         ]
-#     })
-#     return await cursor.to_list(length=10)
+async def search_series(keyword):
+    keyword = keyword.strip().lower()
+    cursor = series_col.find({
+        "$or": [
+            {"keywords": {"$regex": keyword, "$options": "i"}},
+            {"title_lower": {"$regex": keyword, "$options": "i"}}
+        ]
+    })
+    return await cursor.to_list(length=10)
 
 # normal searching.. first code
 
@@ -68,50 +68,53 @@ async def save_series(title, poster_file_id, description, seasons_data, keywords
 #     return matched[:10]
 # filter from sceentence working
 
-async def search_series(keyword):
-    keyword = keyword.strip().lower()
 
-    all_series = await series_col.find().to_list(length=100)
 
-    matched = []
 
-    for series in all_series:
-        title = series.get("title_lower", "").lower()
-        keywords = [k.lower() for k in series.get("keywords", [])]
+# async def search_series(keyword):
+#     keyword = keyword.strip().lower()
 
-        found = False
+#     all_series = await series_col.find().to_list(length=100)
 
-        # Match title both ways
-        if title and (
-            keyword in title or
-            title in keyword
-        ):
-            found = True
+#     matched = []
 
-        # Match keywords both ways
-        for kw in keywords:
-            if (
-                keyword in kw or
-                kw in keyword
-            ):
-                found = True
-                break
+#     for series in all_series:
+#         title = series.get("title_lower", "").lower()
+#         keywords = [k.lower() for k in series.get("keywords", [])]
 
-        if found:
-            matched.append(series)
+#         found = False
 
-    # Remove duplicates
-    unique_results = []
-    seen = set()
+#         # Match title both ways
+#         if title and (
+#             keyword in title or
+#             title in keyword
+#         ):
+#             found = True
 
-    for item in matched:
-        key = item.get("title_lower")
+#         # Match keywords both ways
+#         for kw in keywords:
+#             if (
+#                 keyword in kw or
+#                 kw in keyword
+#             ):
+#                 found = True
+#                 break
 
-        if key not in seen:
-            seen.add(key)
-            unique_results.append(item)
+#         if found:
+#             matched.append(series)
 
-    return unique_results[:10]
+#     # Remove duplicates
+#     unique_results = []
+#     seen = set()
+
+#     for item in matched:
+#         key = item.get("title_lower")
+
+#         if key not in seen:
+#             seen.add(key)
+#             unique_results.append(item)
+
+#     return unique_results[:10]
 
 # ── Get one series by title_lower ──────────────────────────────────────────────
 async def get_series_by_title(title_lower):
