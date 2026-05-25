@@ -43,27 +43,39 @@ async def save_series(title, poster_file_id, description, seasons_data, keywords
 async def search_series(keyword):
     keyword = keyword.strip().lower()
 
-    # Split sentence into words
-    words = keyword.split()
-
-    # Create flexible regex:
-    # "game of thrones season 1"
-    # becomes:
-    # "game.*of.*thrones.*season.*1"
-    regex_keyword = ".*".join(words)
-
+    # Original exact/partial regex search
     cursor = series_col.find({
         "$or": [
-            {"keywords": {"$regex": regex_keyword, "$options": "i"}},
-            {"title_lower": {"$regex": regex_keyword, "$options": "i"}},
             {"keywords": {"$regex": keyword, "$options": "i"}},
             {"title_lower": {"$regex": keyword, "$options": "i"}}
         ]
     })
 
-    return await cursor.to_list(length=10)
+    results = await cursor.to_list(length=10)
 
+    # If results found, return normally
+    if results:
+        return results
 
+    # NEW fallback sentence matching
+    all_series = await series_col.find().to_list(length=100)
+
+    matched = []
+
+    for series in all_series:
+        title = series.get("title_lower", "").lower()
+        keywords = [k.lower() for k in series.get("keywords", [])]
+
+        if title and title in keyword:
+            matched.append(series)
+            continue
+
+        for kw in keywords:
+            if kw in keyword:
+                matched.append(series)
+                break
+
+    return matched[:10]
 
 
 
