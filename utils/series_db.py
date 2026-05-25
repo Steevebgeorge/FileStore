@@ -25,23 +25,40 @@ async def save_series(title, poster_file_id, description, seasons_data, keywords
     )
 
 # ── Search series by keyword ───────────────────────────────────────────────────
+# async def search_series(keyword):
+#     keyword = keyword.strip().lower()
+#     cursor = series_col.find({
+#         "$or": [
+#             {"keywords": {"$regex": keyword, "$options": "i"}},
+#             {"title_lower": {"$regex": keyword, "$options": "i"}}
+#         ]
+#     })
+#     return await cursor.to_list(length=10)
+
 async def search_series(keyword):
     keyword = keyword.strip().lower()
 
-    # Split user input into words
-    words = keyword.split()
+    all_series = await series_col.find().to_list(length=100)
 
-    # Build flexible regex
-    regex_pattern = ".*".join(words)
+    matched = []
 
-    cursor = series_col.find({
-        "$or": [
-            {"keywords": {"$regex": regex_pattern, "$options": "i"}},
-            {"title_lower": {"$regex": regex_pattern, "$options": "i"}}
-        ]
-    })
+    for series in all_series:
+        title = series.get("title_lower", "")
 
-    return await cursor.to_list(length=10)
+        keywords = series.get("keywords", [])
+
+        # Match title inside user input
+        if title and title in keyword:
+            matched.append(series)
+            continue
+
+        # Match any saved keyword inside user input
+        for kw in keywords:
+            if kw.lower() in keyword:
+                matched.append(series)
+                break
+
+    return matched[:10]
 
 # ── Get one series by title_lower ──────────────────────────────────────────────
 async def get_series_by_title(title_lower):
