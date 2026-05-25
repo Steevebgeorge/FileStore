@@ -62,6 +62,7 @@ class Bot(Client):
         register_alert_handler(self)
         register_series(self)
         register_group(self)
+        register_request_handler(self)   # ← before user_filter
         register_user_filter(self)
 
         app = web.AppRunner(await web_server())
