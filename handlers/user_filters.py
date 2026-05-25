@@ -137,12 +137,16 @@ from handlers.group import group_series_keyboard
 
 def register_user_filter(app: Client):
 
-    @app.on_message(filters.text & filters.private & ~filters.command([
-        "start", "addseries", "listseries", "delseries", "editseries",
-        "addgroup", "listgroups", "delgroup", "editgroup",
-        "gfilter", "viewfilters", "delfilter", "request",
-        "addkeyword", "delkeyword"
-    ]))
+    @app.on_message(
+        filters.text
+        & filters.private
+        & ~filters.regex(r"^#request")
+        & ~filters.command([
+            "start", "addseries", "listseries", "delseries", "editseries",
+            "addgroup", "listgroups", "delgroup", "editgroup",
+            "gfilter", "viewfilters", "delfilter",
+            "addkeyword", "delkeyword"
+        ]))
     async def user_filter_handler(client, message: Message):
         raw = message.text.strip()
         keyword = raw.lower()
