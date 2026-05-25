@@ -35,6 +35,34 @@ async def save_series(title, poster_file_id, description, seasons_data, keywords
 #     })
 #     return await cursor.to_list(length=10)
 
+# normal searching.. first code
+
+# async def search_series(keyword):
+#     keyword = keyword.strip().lower()
+
+#     all_series = await series_col.find().to_list(length=100)
+
+#     matched = []
+
+#     for series in all_series:
+#         title = series.get("title_lower", "")
+
+#         keywords = series.get("keywords", [])
+
+#         # Match title inside user input
+#         if title and title in keyword:
+#             matched.append(series)
+#             continue
+
+#         # Match any saved keyword inside user input
+#         for kw in keywords:
+#             if kw.lower() in keyword:
+#                 matched.append(series)
+#                 break
+
+#     return matched[:10]
+# filter from sceentence working
+
 async def search_series(keyword):
     keyword = keyword.strip().lower()
 
@@ -43,22 +71,38 @@ async def search_series(keyword):
     matched = []
 
     for series in all_series:
-        title = series.get("title_lower", "")
+        title = series.get("title_lower", "").lower()
+        keywords = [k.lower() for k in series.get("keywords", [])]
 
-        keywords = series.get("keywords", [])
-
-        # Match title inside user input
-        if title and title in keyword:
+        # Match title both ways
+        if title and (
+            keyword in title or
+            title in keyword
+        ):
             matched.append(series)
             continue
 
-        # Match any saved keyword inside user input
+        # Match keywords both ways
         for kw in keywords:
-            if kw.lower() in keyword:
+            if (
+                keyword in kw or
+                kw in keyword
+            ):
                 matched.append(series)
                 break
 
-    return matched[:10]
+    # Remove duplicates
+    unique_results = []
+    seen = set()
+
+    for item in matched:
+        key = item.get("title_lower")
+
+        if key not in seen:
+            seen.add(key)
+            unique_results.append(item)
+
+    return unique_results[:10]
 
 # ── Get one series by title_lower ──────────────────────────────────────────────
 async def get_series_by_title(title_lower):
