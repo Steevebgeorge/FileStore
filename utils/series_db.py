@@ -27,12 +27,20 @@ async def save_series(title, poster_file_id, description, seasons_data, keywords
 # ── Search series by keyword ───────────────────────────────────────────────────
 async def search_series(keyword):
     keyword = keyword.strip().lower()
+
+    # Split user input into words
+    words = keyword.split()
+
+    # Build flexible regex
+    regex_pattern = ".*".join(words)
+
     cursor = series_col.find({
         "$or": [
-            {"keywords": {"$regex": keyword, "$options": "i"}},
-            {"title_lower": {"$regex": keyword, "$options": "i"}}
+            {"keywords": {"$regex": regex_pattern, "$options": "i"}},
+            {"title_lower": {"$regex": regex_pattern, "$options": "i"}}
         ]
     })
+
     return await cursor.to_list(length=10)
 
 # ── Get one series by title_lower ──────────────────────────────────────────────
