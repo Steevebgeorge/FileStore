@@ -53,30 +53,15 @@ class Bot(Client):
         self.username = usr_bot_me.username
         self.LOGGER(__name__).info(f"Bot started as @{usr_bot_me.username}")
 
-        # register_gfilter(self)
-        # register_start(self)
-        # register_viewfilters(self)
-        # register_delete_filter(self)
-        # register_request_handler(self)
-        # register_request_callback(self)
-        # register_alert_handler(self)
-        # register_series(self)
-        # register_group(self)
-        # register_request_handler(self)   # ← before user_filter
-        # register_user_filter(self)
-
         register_gfilter(self)
         register_start(self)
         register_viewfilters(self)
         register_delete_filter(self)
-
         register_request_handler(self)
         register_request_callback(self)
-
         register_alert_handler(self)
         register_series(self)
         register_group(self)
-
         register_user_filter(self)
 
         app = web.AppRunner(await web_server())
