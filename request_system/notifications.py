@@ -66,7 +66,7 @@ def get_cooldown_message() -> str:
 
 
 def get_prompt_for_title() -> str:
-    return "Please send the movie or series name you would like to request."
+    return "Please send the series name you would like to request."
 
 
 # Shown when search finds no results (optional integration)

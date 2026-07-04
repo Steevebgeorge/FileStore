@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pyrogram import Client, filters
 from pyrogram.types import CallbackQuery, Message, ForceReply
 
-from request_system.config import ADMIN_IDS
+from request_system.config import ADMIN_IDS, REQUEST_CHANNEL_ID
 from request_system.constants import (
     RequestStatus,
     STATUSES_WITH_OPTIONAL_REASON,
@@ -168,7 +168,7 @@ def register_admin_handler(app: Client) -> None:
         else:
             await query.answer("❌ Failed to update request.", show_alert=True)
 
-    @app.on_message(filters.private & filters.reply & filters.user(ADMIN_IDS))
+    @app.on_message(filters.reply & filters.user(ADMIN_IDS) & filters.chat(REQUEST_CHANNEL_ID))
     async def handle_admin_reason_reply(client: Client, message: Message):
         """Capture optional reason after admin clicks Rejected / Cancelled / etc."""
         admin_id = message.from_user.id
