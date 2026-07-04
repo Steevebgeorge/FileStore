@@ -6,6 +6,10 @@ from utils.series_db import search_series
 from utils.group_db import search_groups, get_group_by_name
 from handlers.series import send_series_card
 from handlers.group import group_series_keyboard
+# ── Request system integration (optional search hint + pending title capture) ──
+from request_system.user_handler import try_handle_pending_title
+from request_system.config import SHOW_REQUEST_HINT_ON_NO_RESULTS
+from request_system.notifications import NO_RESULTS_HINT
 
 
 def register_user_filter(app: Client):
@@ -16,6 +20,10 @@ def register_user_filter(app: Client):
         "addkeyword", "delkeyword"
     ]))
     async def user_filter_handler(client, message: Message):
+        # If user sent bare /request, capture this message as the title
+        if await try_handle_pending_title(client, message):
+            return
+
         keyword = message.text.strip().lower()
 
         # ── Check groups first ───────────────────────────────────────────────────
@@ -71,6 +79,8 @@ def register_user_filter(app: Client):
         # ── Fall through to normal filters ───────────────────────────────────────
         data = await get_filter(keyword)
         if not data:
+            if SHOW_REQUEST_HINT_ON_NO_RESULTS:
+                return await message.reply_text(NO_RESULTS_HINT)
             return
 
         caption = data.get("caption", "")

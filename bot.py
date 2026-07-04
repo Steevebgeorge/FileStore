@@ -14,8 +14,7 @@ from handlers.user_filters import register_user_filter
 from handlers.alert_handler import register_alert_handler
 from handlers.viewfilters import register_viewfilters
 from handlers.delete_filter import register_delete_filter
-from handlers.request_handler import register_request_handler
-from handlers.request_callback import register_request_callback
+from request_system.register import register_request_system
 from handlers.series import register_series
 from handlers.group import register_group
 
@@ -57,8 +56,7 @@ class Bot(Client):
         register_start(self)
         register_viewfilters(self)
         register_delete_filter(self)
-        register_request_handler(self)
-        register_request_callback(self)
+        register_request_system(self)
         register_alert_handler(self)
         register_series(self)
         register_group(self)
