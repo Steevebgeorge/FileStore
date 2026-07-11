@@ -46,6 +46,7 @@ CALLBACK_TO_STATUS: dict[str, RequestStatus] = {
 
 # Statuses where admin may optionally provide a reason
 STATUSES_WITH_OPTIONAL_REASON: frozenset[RequestStatus] = frozenset({
+    RequestStatus.AVAILABLE,
     RequestStatus.REJECTED,
     RequestStatus.CANCELLED,
     RequestStatus.ON_HOLD,

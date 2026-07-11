@@ -36,6 +36,7 @@ def get_user_notification(status: RequestStatus, title: str, reason: str | None 
 
     text = messages.get(status, f'📢 Your request for "<b>{title}</b>" was updated.')
     if reason and status in {
+        RequestStatus.AVAILABLE,
         RequestStatus.REJECTED,
         RequestStatus.CANCELLED,
         RequestStatus.ON_HOLD,

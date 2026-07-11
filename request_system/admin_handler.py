@@ -30,6 +30,7 @@ from request_system.pending_state import (
 logger = logging.getLogger(__name__)
 
 _REASON_PROMPTS = {
+    RequestStatus.AVAILABLE: 'Enter reason/details for already available "<b>{title}</b>" (or send /skip):',
     RequestStatus.REJECTED: 'Enter rejection reason for "<b>{title}</b>" (or send /skip):',
     RequestStatus.CANCELLED: 'Enter cancellation reason for "<b>{title}</b>" (or send /skip):',
     RequestStatus.ON_HOLD: 'Enter on hold reason for "<b>{title}</b>" (or send /skip):',
@@ -150,14 +151,18 @@ def register_admin_handler(app: Client) -> None:
                 title=req.title,
                 created_at=time.time(),
             ))
-            await query.answer("Waiting for reason...")
+            logger.info("Admin %s selected status %s. Prompting for reason in private chat.", query.from_user.id, new_status)
             try:
-                await query.message.reply(
-                    _REASON_PROMPTS[new_status].format(title=req.title),
+                await client.send_message(
+                    chat_id=query.from_user.id,
+                    text=_REASON_PROMPTS[new_status].format(title=req.title),
                     reply_markup=ForceReply(selective=True),
                 )
+                await query.answer("📬 Check your private chat with the bot to enter the reason!", show_alert=False)
             except Exception as e:
-                logger.warning("Failed to send reason prompt: %s", e)
+                logger.warning("Failed to send reason prompt in private to admin %s: %s", query.from_user.id, e)
+                clear_pending_note(query.from_user.id)
+                await query.answer("⚠️ Please start/unblock the bot in private chat first to enter the reason!", show_alert=True)
             return
 
         ok = await _apply_status_update(
@@ -168,12 +173,14 @@ def register_admin_handler(app: Client) -> None:
         else:
             await query.answer("❌ Failed to update request.", show_alert=True)
 
-    @app.on_message(filters.reply & filters.user(ADMIN_IDS) & filters.chat(REQUEST_CHANNEL_ID))
+    @app.on_message(filters.private & filters.reply & filters.user(ADMIN_IDS))
     async def handle_admin_reason_reply(client: Client, message: Message):
         """Capture optional reason after admin clicks Rejected / Cancelled / etc."""
         admin_id = message.from_user.id
+        logger.info("Received reply message in private chat from user: %s", admin_id)
         pending = get_pending_note(admin_id)
         if not pending:
+            logger.info("No pending reason-state found for user: %s", admin_id)
             return
 
         reason = None if (message.text or "").strip().lower() == "/skip" else (message.text or "").strip()

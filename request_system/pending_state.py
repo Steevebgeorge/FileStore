@@ -51,6 +51,7 @@ def clear_pending_note(admin_id: int) -> None:
 def status_prompt(status: RequestStatus) -> str:
     """Ask admin for an optional reason."""
     labels = {
+        RequestStatus.AVAILABLE: "already available",
         RequestStatus.REJECTED: "rejection",
         RequestStatus.CANCELLED: "cancellation",
         RequestStatus.ON_HOLD: "on hold",
