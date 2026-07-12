@@ -1,11 +1,9 @@
 from aiohttp import web
 import uuid
 import io
-import os
 import logging
 from utils.series_db import series_col
 from utils.group_db import groups_col
-from database.database import db
 
 logger = logging.getLogger(__name__)
 
