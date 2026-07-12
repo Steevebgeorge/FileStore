@@ -100,8 +100,9 @@ async def start_command(client: Client, message: Message):
         for msg in messages:
             original_caption = msg.caption.html if msg.caption else ""
             if msg.document:
-                # If it's a document, use the file name as caption
-              caption = f"<code>{msg.document.file_name}</code>\n\n<b>• For more series join - @seriescc</b>"
+                # Display only: replace underscores with dots in the caption (file ID/name unchanged)
+                display_name = msg.document.file_name.replace("_", ".") if msg.document.file_name else ""
+                caption = f"<code>{display_name}</code>\n\n<b>• For more series join - @seriescc</b>"
             else:
                 # Use original caption if no file name
                 caption = original_caption
@@ -163,13 +164,8 @@ async def start_command(client: Client, message: Message):
     else:
         reply_markup = InlineKeyboardMarkup(
             [
-                    [InlineKeyboardButton("• ᴍᴏʀᴇ ᴄʜᴀɴɴᴇʟs •", url="https://t.me/ccgrouplinks")],
-
-    [
-                    InlineKeyboardButton("• ᴀʙᴏᴜᴛ", callback_data = "about"),
-                    InlineKeyboardButton('ʜᴇʟᴘ •', callback_data = "help")
-
-    ]
+                [InlineKeyboardButton("• ᴍᴏʀᴇ ᴄʜᴀɴɴᴇʟs •", url="https://t.me/ccgrouplinks")],
+                [InlineKeyboardButton("ᴀʙᴏᴜᴛ", callback_data="about")]
             ]
         )
         await message.reply_photo(

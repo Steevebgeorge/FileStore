@@ -44,11 +44,34 @@ BAN_SUPPORT = os.environ.get("BAN_SUPPORT", "https://t.me/S_B_G01")
 START_PIC = os.environ.get("START_PIC", "https://telegra.ph/file/39d6cde9bc4d7cfc0d266.jpg")
 FORCE_PIC = os.environ.get("FORCE_PIC", "https://telegra.ph/file/39d6cde9bc4d7cfc0d266.jpg")
 
-START_MSG = os.environ.get("START_MESSAGE", "<b>ʜᴇʟʟᴏ {first}\n\n<blockquote> you can use me for accessing series, Join <a href=https://t.me/seriescc>Cinema Company Series</a> for series </blockquote></b>")
+START_MSG = os.environ.get("START_MESSAGE", (
+    "<b>👋 ʜᴇʟʟᴏ {first}\n\n"
+    "I'm a custom-designed bot that helps you find TV series in one place.\n\n"
+    "🔍 Simply send the series name.\n\n"
+    "✅ <u>Example</u>\n"
+    "• Game of Thrones\n"
+    "• Breaking Bad\n"
+    "• Euphoria\n\n"
+    "❌ <u>Don't search like</u>\n"
+    "• Game of Thrones S01\n"
+    "• Game of Thrones S01E02\n"
+    "• Game of Thrones Download\n\n"
+    "📥 <b>Can't find a series?</b>\n\n"
+    "Use:\n"
+    "<code>/request Series Name</code>\n\n"
+    "or\n\n"
+    "<code>#request Series Name</code>\n\n"
+    "Enjoy watching ❤️</b>"
+))
 FORCE_MSG = os.environ.get("FORCE_SUB_MESSAGE", "ʜᴇʟʟᴏ {first}\n\n<b>ᴊᴏɪɴ ᴏᴜʀ ᴄʜᴀɴɴᴇʟs ᴀɴᴅ ᴛʜᴇɴ ᴄʟɪᴄᴋ ᴏɴ ʀᴇʟᴏᴀᴅ button ᴛᴏ ɢᴇᴛ ʏᴏᴜʀ ʀᴇǫᴜᴇꜱᴛᴇᴅ ꜰɪʟᴇ.</b>")
 
 HELP_TXT = "<b>This is a file sharing bot created for cinema company</b>"
-ABOUT_TXT = "<b><blockquote>◈ ᴄʀᴇᴀᴛᴏʀ: <a href=https://t.me/S_B_G01>Steeve</a>\n◈ Series ᴄʜᴀɴɴᴇʟ : <a href=https://t.me/seriescc>Cinema Company Series</a></blockquote></b>"
+ABOUT_TXT = (
+    "<b>📺 About\n\n"
+    "This is a custom-designed Telegram bot built for sharing TV series in one place.\n\n"
+    "Search by simply entering the series name and enjoy watching.\n\n"
+    "Thank you for using the bot ❤️</b>"
+)
 
 CMD_TXT = """<blockquote><b>» ᴀᴅᴍɪɴ ᴄᴏᴍᴍᴀɴᴅs:</b></blockquote>
 <b>›› /dlt_time :</b> sᴇᴛ ᴀᴜᴛᴏ ᴅᴇʟᴇᴛᴇ ᴛɪᴍᴇ

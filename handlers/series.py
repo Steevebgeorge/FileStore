@@ -52,15 +52,24 @@ async def send_series_card(message: Message, series: dict, bot_username: str):
     description = series.get("description", "")
     poster = series.get("poster_file_id")
     seasons = series.get("seasons", {})
+    status = series.get("status", "")
+
     keyboard = seasons_keyboard(seasons, series["title_lower"])
     caption = f"<b>🎬 {title}</b>"
     if description:
         caption += f"\n\n<i>{description}</i>"
+
+    # Status badge — display-only, does not affect any logic
+    if status:
+        status_icon = "🟢" if status.lower() == "completed" else "🟡"
+        caption += f"\n\n<b>Status:</b>\n{status_icon} {status}"
+
     caption += "\n\n<b>Select a season:</b>"
     if poster:
         await message.reply_photo(photo=poster, caption=caption, reply_markup=keyboard)
     else:
         await message.reply_text(caption, reply_markup=keyboard)
+
 
 def register_series(app: Client):
 

@@ -20,11 +20,12 @@ async def cb_handler(client: Bot, query: CallbackQuery):
 
     elif data == "about":
         await query.message.edit_text(
-            text=ABOUT_TXT.format(first=query.from_user.first_name),
+            text=ABOUT_TXT,
             disable_web_page_preview=True,
             reply_markup=InlineKeyboardMarkup([
-                [InlineKeyboardButton('ʜᴏᴍᴇ', callback_data='start'),
-                 InlineKeyboardButton('ᴄʟᴏꜱᴇ', callback_data='close')]
+                [InlineKeyboardButton("Contact Admin", url="https://t.me/S_B_G01")],
+                [InlineKeyboardButton("ʜᴏᴍᴇ", callback_data="start"),
+                 InlineKeyboardButton("ᴄʟᴏꜱᴇ", callback_data="close")]
             ])
         )
 
@@ -33,8 +34,7 @@ async def cb_handler(client: Bot, query: CallbackQuery):
             text=START_MSG.format(first=query.from_user.first_name),
             disable_web_page_preview=True,
             reply_markup=InlineKeyboardMarkup([
-                [InlineKeyboardButton("ʜᴇʟᴘ", callback_data='help'),
-                 InlineKeyboardButton("ᴀʙᴏᴜᴛ", callback_data='about')]
+                [InlineKeyboardButton("ᴀʙᴏᴜᴛ", callback_data="about")]
             ])
         )
 
