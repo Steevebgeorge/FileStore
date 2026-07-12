@@ -1,0 +1,391 @@
+from aiohttp import web
+import uuid
+import io
+import os
+import logging
+from utils.series_db import series_col
+from utils.group_db import groups_col
+from database.database import db
+
+logger = logging.getLogger(__name__)
+
+# Keep active sessions in memory
+ACTIVE_SESSIONS = set()
+ADMIN_PASSWORD = "steeve6433"
+
+routes = web.RouteTableDef()
+
+# Auth Middleware Helper
+def get_auth_token(request):
+    auth_header = request.headers.get("Authorization")
+    if not auth_header or not auth_header.startswith("Bearer "):
+        return None
+    return auth_header.split(" ", 1)[1]
+
+def check_auth(request):
+    token = get_auth_token(request)
+    if not token or token not in ACTIVE_SESSIONS:
+        raise web.HTTPUnauthorized(text="Unauthorized: Session expired or invalid")
+    return token
+
+# --- AUTH ENDPOINTS ---
+
+@routes.post("/api/login")
+async def login_handler(request):
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"error": "Invalid request payload"}, status=400)
+
+    password = data.get("password")
+    if password == ADMIN_PASSWORD:
+        token = uuid.uuid4().hex
+        ACTIVE_SESSIONS.add(token)
+        return web.json_response({"token": token, "status": "success"})
+    else:
+        return web.json_response({"error": "Incorrect password"}, status=401)
+
+@routes.post("/api/logout")
+async def logout_handler(request):
+    token = get_auth_token(request)
+    if token in ACTIVE_SESSIONS:
+        ACTIVE_SESSIONS.remove(token)
+    return web.json_response({"status": "success"})
+
+# --- STATS ENDPOINT ---
+
+@routes.get("/api/stats")
+async def stats_handler(request):
+    check_auth(request)
+
+    # Calculate statistics
+    total_series = await series_col.count_documents({})
+    total_groups = await groups_col.count_documents({})
+    ongoing_series = await series_col.count_documents({"status": "Ongoing"})
+    completed_series = await series_col.count_documents({"status": "Completed"})
+
+    # Sum total seasons across all series
+    total_seasons = 0
+    async for doc in series_col.find({}, {"seasons": 1}):
+        seasons = doc.get("seasons")
+        if isinstance(seasons, dict):
+            total_seasons += len(seasons)
+
+    # Get latest added series (last 5)
+    latest_cursor = series_col.find({}, {"title": 1, "status": 1, "poster_file_id": 1}).sort("_id", -1).limit(5)
+    latest_series = []
+    async for s in latest_cursor:
+        latest_series.append({
+            "title": s.get("title", "Untitled"),
+            "title_lower": s.get("title_lower", ""),
+            "status": s.get("status", "Ongoing"),
+            "poster_file_id": s.get("poster_file_id", "")
+        })
+
+    return web.json_response({
+        "total_series": total_series,
+        "total_groups": total_groups,
+        "ongoing_series": ongoing_series,
+        "completed_series": completed_series,
+        "total_seasons": total_seasons,
+        "latest_series": latest_series
+    })
+
+# --- SERIES CRUD ENDPOINTS ---
+
+@routes.get("/api/series")
+async def get_series_handler(request):
+    check_auth(request)
+    
+    query_params = request.query
+    search_q = query_params.get("q", "").strip().lower()
+    status_filter = query_params.get("status", "").strip()
+
+    filter_query = {}
+    if search_q:
+        filter_query["$or"] = [
+            {"title_lower": {"$regex": search_q, "$options": "i"}},
+            {"keywords": {"$regex": search_q, "$options": "i"}}
+        ]
+    if status_filter in ["Ongoing", "Completed"]:
+        filter_query["status"] = status_filter
+
+    cursor = series_col.find(filter_query).sort("title", 1)
+    series_list = []
+    async for s in cursor:
+        seasons = s.get("seasons", {})
+        series_list.append({
+            "title": s.get("title", ""),
+            "title_lower": s.get("title_lower", ""),
+            "description": s.get("description", ""),
+            "poster_file_id": s.get("poster_file_id", ""),
+            "status": s.get("status", "Ongoing"), # Backward compatibility default
+            "seasons_count": len(seasons) if isinstance(seasons, dict) else 0,
+            "seasons": seasons,
+            "keywords": s.get("keywords", [])
+        })
+
+    return web.json_response(series_list)
+
+@routes.post("/api/series/add")
+async def add_series_handler(request):
+    check_auth(request)
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"error": "Invalid JSON"}, status=400)
+
+    title = data.get("title", "").strip()
+    if not title:
+        return web.json_response({"error": "Title is required"}, status=400)
+
+    title_lower = title.lower()
+    existing = await series_col.find_one({"title_lower": title_lower})
+    if existing:
+        return web.json_response({"error": "A series with this name already exists"}, status=400)
+
+    poster_file_id = data.get("poster_file_id", "").strip()
+    description = data.get("description", "").strip()
+    status = data.get("status", "Ongoing")
+    seasons = data.get("seasons", {})
+    keywords = data.get("keywords", [])
+
+    # Ensure keywords includes title_lower
+    all_keywords = list(set([title_lower] + [k.strip().lower() for k in keywords if k.strip()]))
+
+    await series_col.insert_one({
+        "title": title,
+        "title_lower": title_lower,
+        "poster_file_id": poster_file_id,
+        "description": description,
+        "status": status,
+        "seasons": seasons,
+        "keywords": all_keywords
+    })
+
+    return web.json_response({"status": "success", "title_lower": title_lower})
+
+@routes.put("/api/series/edit/{title_lower}")
+async def edit_series_handler(request):
+    check_auth(request)
+    old_title_lower = request.match_info["title_lower"]
+    
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"error": "Invalid JSON"}, status=400)
+
+    title = data.get("title", "").strip()
+    if not title:
+        return web.json_response({"error": "Title is required"}, status=400)
+
+    new_title_lower = title.lower()
+
+    # If renaming, make sure the new name isn't already taken
+    if old_title_lower != new_title_lower:
+        existing = await series_col.find_one({"title_lower": new_title_lower})
+        if existing:
+            return web.json_response({"error": "A series with the new name already exists"}, status=400)
+
+    poster_file_id = data.get("poster_file_id", "").strip()
+    description = data.get("description", "").strip()
+    status = data.get("status", "Ongoing")
+    seasons = data.get("seasons", {})
+    keywords = data.get("keywords", [])
+
+    # Ensure keywords includes new_title_lower
+    all_keywords = list(set([new_title_lower] + [k.strip().lower() for k in keywords if k.strip()]))
+
+    # Perform updates on the document
+    await series_col.update_one(
+        {"title_lower": old_title_lower},
+        {"$set": {
+            "title": title,
+            "title_lower": new_title_lower,
+            "poster_file_id": poster_file_id,
+            "description": description,
+            "status": status,
+            "seasons": seasons,
+            "keywords": all_keywords
+        }}
+    )
+
+    # Cascading Update: If title_lower changed, update references in groups
+    if old_title_lower != new_title_lower:
+        await groups_col.update_many(
+            {"series": old_title_lower},
+            {"$set": {"series.$[elem]": new_title_lower}},
+            array_filters=[{"elem": old_title_lower}]
+        )
+
+    return web.json_response({"status": "success", "title_lower": new_title_lower})
+
+@routes.delete("/api/series/delete/{title_lower}")
+async def delete_series_handler(request):
+    check_auth(request)
+    title_lower = request.match_info["title_lower"]
+
+    # Delete the series
+    result = await series_col.delete_one({"title_lower": title_lower})
+    if result.deleted_count > 0:
+        # Also clean up references in groups
+        await groups_col.update_many(
+            {"series": title_lower},
+            {"$pull": {"series": title_lower}}
+        )
+        return web.json_response({"status": "success"})
+    else:
+        return web.json_response({"error": "Series not found"}, status=404)
+
+# --- GROUPS CRUD ENDPOINTS ---
+
+@routes.get("/api/groups")
+async def get_groups_handler(request):
+    check_auth(request)
+
+    cursor = groups_col.find({}).sort("name", 1)
+    groups_list = []
+    async for g in cursor:
+        groups_list.append({
+            "name": g.get("name", ""),
+            "name_lower": g.get("name_lower", ""),
+            "description": g.get("description", ""),
+            "poster_file_id": g.get("poster_file_id", ""),
+            "series": g.get("series", []), # List of series title_lower strings
+            "keywords": g.get("keywords", [])
+        })
+
+    return web.json_response(groups_list)
+
+@routes.post("/api/groups/add")
+async def add_group_handler(request):
+    check_auth(request)
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"error": "Invalid JSON"}, status=400)
+
+    name = data.get("name", "").strip()
+    if not name:
+        return web.json_response({"error": "Group name is required"}, status=400)
+
+    name_lower = name.lower()
+    existing = await groups_col.find_one({"name_lower": name_lower})
+    if existing:
+        return web.json_response({"error": "A group with this name already exists"}, status=400)
+
+    poster_file_id = data.get("poster_file_id", "").strip()
+    description = data.get("description", "").strip()
+    series = data.get("series", [])
+    keywords = data.get("keywords", [])
+
+    all_keywords = list(set([name_lower] + [k.strip().lower() for k in keywords if k.strip()]))
+
+    await groups_col.insert_one({
+        "name": name,
+        "name_lower": name_lower,
+        "poster_file_id": poster_file_id,
+        "description": description,
+        "series": series,
+        "keywords": all_keywords
+    })
+
+    return web.json_response({"status": "success"})
+
+@routes.put("/api/groups/edit/{name_lower}")
+async def edit_group_handler(request):
+    check_auth(request)
+    old_name_lower = request.match_info["name_lower"]
+
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"error": "Invalid JSON"}, status=400)
+
+    name = data.get("name", "").strip()
+    if not name:
+        return web.json_response({"error": "Group name is required"}, status=400)
+
+    new_name_lower = name.lower()
+
+    if old_name_lower != new_name_lower:
+        existing = await groups_col.find_one({"name_lower": new_name_lower})
+        if existing:
+            return web.json_response({"error": "A group with the new name already exists"}, status=400)
+
+    poster_file_id = data.get("poster_file_id", "").strip()
+    description = data.get("description", "").strip()
+    series = data.get("series", [])
+    keywords = data.get("keywords", [])
+
+    all_keywords = list(set([new_name_lower] + [k.strip().lower() for k in keywords if k.strip()]))
+
+    await groups_col.update_one(
+        {"name_lower": old_name_lower},
+        {"$set": {
+            "name": name,
+            "name_lower": new_name_lower,
+            "poster_file_id": poster_file_id,
+            "description": description,
+            "series": series,
+            "keywords": all_keywords
+        }}
+    )
+
+    return web.json_response({"status": "success"})
+
+@routes.delete("/api/groups/delete/{name_lower}")
+async def delete_group_handler(request):
+    check_auth(request)
+    name_lower = request.match_info["name_lower"]
+
+    result = await groups_col.delete_one({"name_lower": name_lower})
+    if result.deleted_count > 0:
+        return web.json_response({"status": "success"})
+    else:
+        return web.json_response({"error": "Group not found"}, status=404)
+
+# --- UPLOAD ENDPOINT ---
+
+@routes.post("/api/upload_poster")
+async def upload_poster_handler(request):
+    check_auth(request)
+    
+    bot = request.app.get("bot")
+    if not bot:
+        return web.json_response({"error": "Telegram Bot client not loaded in server context"}, status=500)
+
+    try:
+        reader = await request.multipart()
+        field = await reader.next()
+        
+        if not field or field.name != "poster":
+            return web.json_response({"error": "Field 'poster' is required"}, status=400)
+
+        filename = field.filename
+        file_bytes = await field.read()
+        
+        if not file_bytes:
+            return web.json_response({"error": "Empty file received"}, status=400)
+
+        # Use BytesIO to stream the file directly to Pyrogram without writing to disk
+        bio = io.BytesIO(file_bytes)
+        bio.name = filename
+        
+        # Send the photo to the DB channel
+        sent_msg = await bot.send_photo(
+            chat_id=bot.db_channel.id,
+            photo=bio,
+            caption=f"Uploaded via Admin Dashboard\nFilename: {filename}"
+        )
+        
+        # Extract file_id
+        if sent_msg.photo:
+            file_id = sent_msg.photo.file_id
+            return web.json_response({"status": "success", "file_id": file_id})
+        else:
+            return web.json_response({"error": "Failed to upload photo to Telegram"}, status=500)
+
+    except Exception as e:
+        logger.error(f"Error in upload_poster_handler: {e}", exc_info=True)
+        return web.json_response({"error": f"Upload failed: {str(e)}"}, status=500)

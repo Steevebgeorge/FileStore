@@ -62,7 +62,9 @@ class Bot(Client):
         register_group(self)
         register_user_filter(self)
 
-        app = web.AppRunner(await web_server())
+        web_app = await web_server()
+        web_app["bot"] = self
+        app = web.AppRunner(web_app)
         await app.setup()
         await web.TCPSite(app, "0.0.0.0", PORT).start()
 
