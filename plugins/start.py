@@ -162,14 +162,16 @@ async def start_command(client: Client, message: Message):
             except Exception as e:
                 print(f"Error updating notification with 'Get File Again' button: {e}")
     else:
-        reply_markup = InlineKeyboardMarkup(
-            [
-                [InlineKeyboardButton("🔥 Trending", callback_data="show_trending")],
-                [InlineKeyboardButton("🆕 Latest Uploads", callback_data="show_latest")],
-                [InlineKeyboardButton("• ᴍᴏʀᴇ ᴄʜᴀɴɴᴇʟs •", url="https://t.me/ccgrouplinks")],
-                [InlineKeyboardButton("ᴀʙᴏᴜᴛ", callback_data="about")]
-            ]
-        )
+        # Build responsive grid keyboard for start screen
+        buttons = [
+            InlineKeyboardButton("🔥 Trending", callback_data="show_trending"),
+            InlineKeyboardButton("🆕 Latest Uploads", callback_data="show_latest"),
+            InlineKeyboardButton("• ᴍᴏʀᴇ ᴄʜᴀɴɴᴇʟs •", url="https://t.me/ccgrouplinks"),
+            InlineKeyboardButton("ᴀʙᴏᴜᴛ", callback_data="about")
+        ]
+        
+        reply_markup = build_responsive_grid(buttons, max_per_row=2)
+        
         await message.reply_photo(
             photo=START_PIC,
             caption=START_MSG.format(
@@ -190,6 +192,32 @@ async def start_command(client: Client, message: Message):
 # Don't Remove Credit @CodeFlix_Bots, @rohit_1888
 # Ask Doubt on telegram @CodeflixSupport
 
+
+def build_responsive_grid(buttons: list, max_per_row: int = 2):
+    """
+    Build a responsive grid keyboard layout.
+    
+    Args:
+        buttons: List of InlineKeyboardButton objects
+        max_per_row: Maximum buttons per row (default: 2)
+    
+    Returns:
+        InlineKeyboardMarkup with grid layout
+    """
+    keyboard = []
+    temp_row = []
+    
+    for button in buttons:
+        temp_row.append(button)
+        if len(temp_row) >= max_per_row:
+            keyboard.append(temp_row)
+            temp_row = []
+    
+    # Add remaining buttons if any
+    if temp_row:
+        keyboard.append(temp_row)
+    
+    return InlineKeyboardMarkup(keyboard)
 
 
 # Create a global dictionary to store chat data
