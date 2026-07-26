@@ -164,6 +164,8 @@ async def start_command(client: Client, message: Message):
     else:
         reply_markup = InlineKeyboardMarkup(
             [
+                [InlineKeyboardButton("🔥 Trending", callback_data="show_trending")],
+                [InlineKeyboardButton("🆕 Latest Uploads", callback_data="show_latest")],
                 [InlineKeyboardButton("• ᴍᴏʀᴇ ᴄʜᴀɴɴᴇʟs •", url="https://t.me/ccgrouplinks")],
                 [InlineKeyboardButton("ᴀʙᴏᴜᴛ", callback_data="about")]
             ]

@@ -17,6 +17,8 @@ from handlers.delete_filter import register_delete_filter
 from request_system.register import register_request_system
 from handlers.series import register_series
 from handlers.group import register_group
+from handlers.trending import register_trending
+from utils.series_db import list_all_series
 
 
 class Bot(Client):
@@ -61,6 +63,7 @@ class Bot(Client):
         register_series(self)
         register_group(self)
         register_user_filter(self)
+        register_trending(self)
 
         web_app = await web_server()
         web_app["bot"] = self

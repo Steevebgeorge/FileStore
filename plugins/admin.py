@@ -123,3 +123,450 @@ async def get_admins(client: Client, message: Message):
 
     reply_markup = InlineKeyboardMarkup([[InlineKeyboardButton("ᴄʟᴏsᴇ", callback_data="close")]])
     await pro.edit(f"<b>⚡ Current Admin List:</b>\n\n{admin_list}", reply_markup=reply_markup)
+
+
+# ───────────────────────────────────────────────────────────────────────────────
+# TRENDING MANAGEMENT
+# ───────────────────────────────────────────────────────────────────────────────
+
+@Bot.on_message(filters.command('trending') & filters.private & admin)
+async def trending_admin_menu(client: Client, message: Message):
+    pro = await message.reply("<b><i>ᴘʟᴇᴀsᴇ ᴡᴀɪᴛ..</i></b>", quote=True)
+    
+    from utils.trending_db import list_trending
+    from utils.series_db import get_series_by_title
+    
+    trending_items = await list_trending(enabled_only=False)
+    
+    lines = ["<b>🔥 Trending Management</b>\n\n"]
+    
+    if not trending_items:
+        lines.append("<b>No trending series configured.</b>")
+    else:
+        for i, item in enumerate(trending_items, 1):
+            title_lower = item["title_lower"]
+            enabled = "✅" if item.get("enabled", True) else "❌"
+            position = item.get("position", 0)
+            lines.append(f"{i}. {enabled} <code>{title_lower}</code> (Pos: {position})")
+    
+    keyboard = InlineKeyboardMarkup([
+        [InlineKeyboardButton("➕ Add to Trending", callback_data="trending_add")],
+        [InlineKeyboardButton("🔄 Refresh List", callback_data="trending_refresh")],
+        [InlineKeyboardButton("ᴄʟᴏsᴇ", callback_data="close")]
+    ])
+    
+    text = "\n".join(lines)
+    await pro.edit(text, reply_markup=keyboard)
+
+
+@Bot.on_callback_query(filters.regex(r"^trending_") & admin)
+async def trending_admin_callback(client: Client, query: CallbackQuery):
+    data = query.data
+    from utils.trending_db import list_trending, get_trending_by_title, save_trending, toggle_trending_enabled, remove_trending
+    from utils.series_db import get_series_by_title
+    
+    pro = await query.message.reply("<b><i>ᴘʟᴇᴀsᴇ ᴡᴀɪᴛ..</i></b>", quote=True)
+    
+    if data == "trending_refresh":
+        trending_items = await list_trending(enabled_only=False)
+        
+        lines = ["<b>🔥 Trending Management</b>\n\n"]
+        if not trending_items:
+            lines.append("<b>No trending series configured.</b>")
+        else:
+            for i, item in enumerate(trending_items, 1):
+                title_lower = item["title_lower"]
+                enabled = "✅" if item.get("enabled", True) else "❌"
+                position = item.get("position", 0)
+                lines.append(f"{i}. {enabled} <code>{title_lower}</code> (Pos: {position})")
+        
+        keyboard = InlineKeyboardMarkup([
+            [InlineKeyboardButton("➕ Add to Trending", callback_data="trending_add")],
+            [InlineKeyboardButton("🔄 Refresh List", callback_data="trending_refresh")],
+            [InlineKeyboardButton("ᴄʟᴏsᴇ", callback_data="close")]
+        ])
+        
+        await pro.delete()
+        await query.message.edit_text("\n".join(lines), reply_markup=keyboard)
+        await query.answer()
+        return
+    
+    if data == "trending_add":
+        # Show search interface
+        await pro.delete()
+        search_msg = await query.message.edit_text(
+            "<b>🔍 Search for a series to add to Trending:</b>\n\n"
+            "<i>Send the series title (e.g., Game of Thrones)</i>",
+            reply_markup=InlineKeyboardMarkup([
+                [InlineKeyboardButton("« Back", callback_data="trending_back")]
+            ])
+        )
+        # Store pending action
+        from utils.series_db import list_all_series
+        series_list = await list_all_series()
+        
+        # Store search context in user session (simplified: store in temp dict)
+        # For production, use a proper session store
+        if not hasattr(client, '_trending_pending'):
+            client._trending_pending = {}
+        client._trending_pending[query.from_user.id] = {
+            'action': 'add',
+            'message_id': search_msg.id
+        }
+        return
+    
+    if data == "trending_back":
+        # Show trending menu again
+        trending_items = await list_trending(enabled_only=False)
+        lines = ["<b>🔥 Trending Management</b>\n\n"]
+        if not trending_items:
+            lines.append("<b>No trending series configured.</b>")
+        else:
+            for i, item in enumerate(trending_items, 1):
+                title_lower = item["title_lower"]
+                enabled = "✅" if item.get("enabled", True) else "❌"
+                position = item.get("position", 0)
+                lines.append(f"{i}. {enabled} <code>{title_lower}</code> (Pos: {position})")
+        
+        keyboard = InlineKeyboardMarkup([
+            [InlineKeyboardButton("➕ Add to Trending", callback_data="trending_add")],
+            [InlineKeyboardButton("🔄 Refresh List", callback_data="trending_refresh")],
+            [InlineKeyboardButton("ᴄʟᴏsᴇ", callback_data="close")]
+        ])
+        await pro.delete()
+        await query.message.edit_text("\n".join(lines), reply_markup=keyboard)
+        await query.answer()
+        return
+    
+    # Handle add from command
+    if data.startswith("trending_add_"):
+        title_lower = data.replace("trending_add_", "").strip()
+        series = await get_series_by_title(title_lower)
+        
+        if not series:
+            await pro.edit_text("<b>❌ Series not found!</b>")
+            return
+        
+        existing = await get_trending_by_title(title_lower)
+        if existing:
+            await pro.edit_text(f"<b>⚠️ Already trending: <code>{title_lower}</code></b>")
+            return
+        
+        # Get max position
+        all_trending = await list_trending(enabled_only=False)
+        max_pos = max((item.get("position", 0) for item in all_trending), default=0)
+        
+        await save_trending(title_lower, position=max_pos + 1, enabled=True)
+        await pro.edit_text(f"<b>✅ Added to trending: <code>{title_lower}</code></b>")
+        await query.answer()
+        return
+    
+    if data.startswith("trending_delete_"):
+        title_lower = data.replace("trending_delete_", "").strip()
+        await remove_trending(title_lower)
+        await query.answer("✅ Removed from trending")
+        
+        # Refresh list
+        trending_items = await list_trending(enabled_only=False)
+        lines = ["<b>🔥 Trending Management</b>\n\n"]
+        if not trending_items:
+            lines.append("<b>No trending series configured.</b>")
+        else:
+            for i, item in enumerate(trending_items, 1):
+                title_lower = item["title_lower"]
+                enabled = "✅" if item.get("enabled", True) else "❌"
+                position = item.get("position", 0)
+                lines.append(f"{i}. {enabled} <code>{title_lower}</code> (Pos: {position})")
+        
+        keyboard = InlineKeyboardMarkup([
+            [InlineKeyboardButton("➕ Add to Trending", callback_data="trending_add")],
+            [InlineKeyboardButton("🔄 Refresh List", callback_data="trending_refresh")],
+            [InlineKeyboardButton("ᴄʟᴏsᴇ", callback_data="close")]
+        ])
+        await query.message.edit_text("\n".join(lines), reply_markup=keyboard)
+        return
+    
+    if data.startswith("trending_toggle_"):
+        title_lower = data.replace("trending_toggle_", "").strip()
+        await toggle_trending_enabled(title_lower)
+        await query.answer()
+        
+        # Refresh list
+        trending_items = await list_trending(enabled_only=False)
+        lines = ["<b>🔥 Trending Management</b>\n\n"]
+        if not trending_items:
+            lines.append("<b>No trending series configured.</b>")
+        else:
+            for i, item in enumerate(trending_items, 1):
+                title_lower = item["title_lower"]
+                enabled = "✅" if item.get("enabled", True) else "❌"
+                position = item.get("position", 0)
+                lines.append(f"{i}. {enabled} <code>{title_lower}</code> (Pos: {position})")
+        
+        keyboard = InlineKeyboardMarkup([
+            [InlineKeyboardButton("➕ Add to Trending", callback_data="trending_add")],
+            [InlineKeyboardButton("🔄 Refresh List", callback_data="trending_refresh")],
+            [InlineKeyboardButton("ᴄʟᴏsᴇ", callback_data="close")]
+        ])
+        await query.message.edit_text("\n".join(lines), reply_markup=keyboard)
+        return
+    
+    if data.startswith("trending_move_"):
+        parts = data.split("_")
+        title_lower = parts[2]
+        direction = parts[3]  # up or down
+        
+        trending_items = await list_trending(enabled_only=False)
+        items_dict = {item["title_lower"]: item for item in trending_items}
+        
+        if title_lower not in items_dict:
+            await query.answer("❌ Item not found")
+            return
+        
+        current_pos = items_dict[title_lower].get("position", 0)
+        
+        if direction == "up":
+            # Find item with position just below
+            for item in trending_items:
+                if item.get("position", 0) < current_pos:
+                    other_pos = item.get("position", 0)
+                    await save_trending(item["title_lower"], position=current_pos)
+                    await save_trending(title_lower, position=other_pos)
+                    break
+        else:  # down
+            # Find item with position just above
+            for item in reversed(trending_items):
+                if item.get("position", 0) > current_pos:
+                    other_pos = item.get("position", 0)
+                    await save_trending(item["title_lower"], position=current_pos)
+                    await save_trending(title_lower, position=other_pos)
+                    break
+        
+        # Refresh list
+        trending_items = await list_trending(enabled_only=False)
+        lines = ["<b>🔥 Trending Management</b>\n\n"]
+        if not trending_items:
+            lines.append("<b>No trending series configured.</b>")
+        else:
+            for i, item in enumerate(trending_items, 1):
+                title_lower = item["title_lower"]
+                enabled = "✅" if item.get("enabled", True) else "❌"
+                position = item.get("position", 0)
+                lines.append(f"{i}. {enabled} <code>{title_lower}</code> (Pos: {position})")
+        
+        keyboard = InlineKeyboardMarkup([
+            [InlineKeyboardButton("➕ Add to Trending", callback_data="trending_add")],
+            [InlineKeyboardButton("🔄 Refresh List", callback_data="trending_refresh")],
+            [InlineKeyboardButton("ᴄʟᴏsᴇ", callback_data="close")]
+        ])
+        await query.message.edit_text("\n".join(lines), reply_markup=keyboard)
+        await query.answer()
+        return
+    
+    await query.answer()
+
+
+# ───────────────────────────────────────────────────────────────────────────────
+# LATEST UPLOADS MANAGEMENT
+# ───────────────────────────────────────────────────────────────────────────────
+
+@Bot.on_message(filters.command('latest') & filters.private & admin)
+async def latest_admin_menu(client: Client, message: Message):
+    pro = await message.reply("<b><i>ᴘʟᴇᴀsᴇ ᴡᴀɪᴛ..</i></b>", quote=True)
+    
+    from utils.latest_db import list_latest
+    from utils.series_db import get_series_by_title
+    
+    latest_items = await list_latest()
+    
+    lines = ["<b>🆕 Latest Uploads Management</b>\n\n"]
+    
+    if not latest_items:
+        lines.append("<b>No latest uploads configured.</b>")
+    else:
+        for i, item in enumerate(latest_items, 1):
+            title_lower = item["title_lower"]
+            position = item.get("position", 0)
+            lines.append(f"{i}. <code>{title_lower}</code> (Pos: {position})")
+    
+    keyboard = InlineKeyboardMarkup([
+        [InlineKeyboardButton("➕ Add to Latest", callback_data="latest_add")],
+        [InlineKeyboardButton("🔄 Refresh List", callback_data="latest_refresh")],
+        [InlineKeyboardButton("ᴄʟᴏsᴇ", callback_data="close")]
+    ])
+    
+    text = "\n".join(lines)
+    await pro.edit(text, reply_markup=keyboard)
+
+
+@Bot.on_callback_query(filters.regex(r"^latest_") & admin)
+async def latest_admin_callback(client: Client, query: CallbackQuery):
+    data = query.data
+    from utils.latest_db import list_latest, get_latest_by_title, save_latest, remove_latest
+    from utils.series_db import get_series_by_title
+    
+    pro = await query.message.reply("<b><i>ᴘʟᴇᴀsᴇ ᴡᴀɪᴛ..</i></b>", quote=True)
+    
+    if data == "latest_refresh":
+        latest_items = await list_latest()
+        
+        lines = ["<b>🆕 Latest Uploads Management</b>\n\n"]
+        if not latest_items:
+            lines.append("<b>No latest uploads configured.</b>")
+        else:
+            for i, item in enumerate(latest_items, 1):
+                title_lower = item["title_lower"]
+                position = item.get("position", 0)
+                lines.append(f"{i}. <code>{title_lower}</code> (Pos: {position})")
+        
+        keyboard = InlineKeyboardMarkup([
+            [InlineKeyboardButton("➕ Add to Latest", callback_data="latest_add")],
+            [InlineKeyboardButton("🔄 Refresh List", callback_data="latest_refresh")],
+            [InlineKeyboardButton("ᴄʟᴏsᴇ", callback_data="close")]
+        ])
+        
+        await pro.delete()
+        await query.message.edit_text("\n".join(lines), reply_markup=keyboard)
+        await query.answer()
+        return
+    
+    if data == "latest_add":
+        # Show search interface
+        await pro.delete()
+        search_msg = await query.message.edit_text(
+            "<b>🔍 Search for a series to add to Latest Uploads:</b>\n\n"
+            "<i>Send the series title (e.g., Breaking Bad)</i>",
+            reply_markup=InlineKeyboardMarkup([
+                [InlineKeyboardButton("« Back", callback_data="latest_back")]
+            ])
+        )
+        # Store pending action
+        if not hasattr(client, '_latest_pending'):
+            client._latest_pending = {}
+        client._latest_pending[query.from_user.id] = {
+            'action': 'add',
+            'message_id': search_msg.id
+        }
+        return
+    
+    if data == "latest_back":
+        # Show latest menu again
+        latest_items = await list_latest()
+        lines = ["<b>🆕 Latest Uploads Management</b>\n\n"]
+        if not latest_items:
+            lines.append("<b>No latest uploads configured.</b>")
+        else:
+            for i, item in enumerate(latest_items, 1):
+                title_lower = item["title_lower"]
+                position = item.get("position", 0)
+                lines.append(f"{i}. <code>{title_lower}</code> (Pos: {position})")
+        
+        keyboard = InlineKeyboardMarkup([
+            [InlineKeyboardButton("➕ Add to Latest", callback_data="latest_add")],
+            [InlineKeyboardButton("🔄 Refresh List", callback_data="latest_refresh")],
+            [InlineKeyboardButton("ᴄʟᴏsᴇ", callback_data="close")]
+        ])
+        await pro.delete()
+        await query.message.edit_text("\n".join(lines), reply_markup=keyboard)
+        await query.answer()
+        return
+    
+    # Handle add from command
+    if data.startswith("latest_add_"):
+        title_lower = data.replace("latest_add_", "").strip()
+        series = await get_series_by_title(title_lower)
+        
+        if not series:
+            await pro.edit_text("<b>❌ Series not found!</b>")
+            return
+        
+        existing = await get_latest_by_title(title_lower)
+        if existing:
+            await pro.edit_text(f"<b>⚠️ Already in latest: <code>{title_lower}</code></b>")
+            return
+        
+        # Get max position
+        all_latest = await list_latest()
+        max_pos = max((item.get("position", 0) for item in all_latest), default=0)
+        
+        await save_latest(title_lower, position=max_pos + 1)
+        await pro.edit_text(f"<b>✅ Added to latest uploads: <code>{title_lower}</code></b>")
+        await query.answer()
+        return
+    
+    if data.startswith("latest_delete_"):
+        title_lower = data.replace("latest_delete_", "").strip()
+        await remove_latest(title_lower)
+        await query.answer("✅ Removed from latest uploads")
+        
+        # Refresh list
+        latest_items = await list_latest()
+        lines = ["<b>🆕 Latest Uploads Management</b>\n\n"]
+        if not latest_items:
+            lines.append("<b>No latest uploads configured.</b>")
+        else:
+            for i, item in enumerate(latest_items, 1):
+                title_lower = item["title_lower"]
+                position = item.get("position", 0)
+                lines.append(f"{i}. <code>{title_lower}</code> (Pos: {position})")
+        
+        keyboard = InlineKeyboardMarkup([
+            [InlineKeyboardButton("➕ Add to Latest", callback_data="latest_add")],
+            [InlineKeyboardButton("🔄 Refresh List", callback_data="latest_refresh")],
+            [InlineKeyboardButton("ᴄʟᴏsᴇ", callback_data="close")]
+        ])
+        await query.message.edit_text("\n".join(lines), reply_markup=keyboard)
+        return
+    
+    if data.startswith("latest_move_"):
+        parts = data.split("_")
+        title_lower = parts[2]
+        direction = parts[3]  # up or down
+        
+        latest_items = await list_latest()
+        items_dict = {item["title_lower"]: item for item in latest_items}
+        
+        if title_lower not in items_dict:
+            await query.answer("❌ Item not found")
+            return
+        
+        current_pos = items_dict[title_lower].get("position", 0)
+        
+        if direction == "up":
+            # Find item with position just below
+            for item in latest_items:
+                if item.get("position", 0) < current_pos:
+                    other_pos = item.get("position", 0)
+                    await save_latest(item["title_lower"], position=current_pos)
+                    await save_latest(title_lower, position=other_pos)
+                    break
+        else:  # down
+            # Find item with position just above
+            for item in reversed(latest_items):
+                if item.get("position", 0) > current_pos:
+                    other_pos = item.get("position", 0)
+                    await save_latest(item["title_lower"], position=current_pos)
+                    await save_latest(title_lower, position=other_pos)
+                    break
+        
+        # Refresh list
+        latest_items = await list_latest()
+        lines = ["<b>🆕 Latest Uploads Management</b>\n\n"]
+        if not latest_items:
+            lines.append("<b>No latest uploads configured.</b>")
+        else:
+            for i, item in enumerate(latest_items, 1):
+                title_lower = item["title_lower"]
+                position = item.get("position", 0)
+                lines.append(f"{i}. <code>{title_lower}</code> (Pos: {position})")
+        
+        keyboard = InlineKeyboardMarkup([
+            [InlineKeyboardButton("➕ Add to Latest", callback_data="latest_add")],
+            [InlineKeyboardButton("🔄 Refresh List", callback_data="latest_refresh")],
+            [InlineKeyboardButton("ᴄʟᴏsᴇ", callback_data="close")]
+        ])
+        await query.message.edit_text("\n".join(lines), reply_markup=keyboard)
+        await query.answer()
+        return
+    
+    await query.answer()
