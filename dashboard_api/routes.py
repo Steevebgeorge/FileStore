@@ -2,8 +2,11 @@ from aiohttp import web
 import uuid
 import io
 import logging
+from bson import ObjectId
 from utils.series_db import series_col
 from utils.group_db import groups_col
+from utils.trending_db import trending_col
+from utils.latest_db import latest_col
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +72,10 @@ async def stats_handler(request):
         if isinstance(seasons, dict):
             total_seasons += len(seasons)
 
+    # Count trending and latest items
+    total_trending = await trending_col.count_documents({})
+    total_latest = await latest_col.count_documents({})
+
     # Get latest added series (last 5)
     latest_cursor = series_col.find({}, {"title": 1, "status": 1, "poster_file_id": 1}).sort("_id", -1).limit(5)
     latest_series = []
@@ -86,6 +93,8 @@ async def stats_handler(request):
         "ongoing_series": ongoing_series,
         "completed_series": completed_series,
         "total_seasons": total_seasons,
+        "total_trending": total_trending,
+        "total_latest": total_latest,
         "latest_series": latest_series
     })
 
@@ -387,3 +396,344 @@ async def upload_poster_handler(request):
     except Exception as e:
         logger.error(f"Error in upload_poster_handler: {e}", exc_info=True)
         return web.json_response({"error": f"Upload failed: {str(e)}"}, status=500)
+
+# --- TRENDING CRUD ENDPOINTS ---
+
+@routes.get("/api/trending")
+async def get_trending_handler(request):
+    check_auth(request)
+    
+    query_params = request.query
+    search_q = query_params.get("q", "").strip().lower()
+    enabled_filter = query_params.get("enabled", "").strip()
+
+    filter_query = {}
+    if search_q:
+        filter_query["title_lower"] = {"$regex": search_q, "$options": "i"}
+    if enabled_filter in ["true", "false"]:
+        filter_query["enabled"] = enabled_filter == "true"
+
+    cursor = trending_col.find(filter_query).sort("position", 1)
+    trending_list = []
+    async for item in cursor:
+        # Get content details from series
+        content_data = await series_col.find_one({"title_lower": item.get("title_lower")})
+        if content_data:
+            trending_list.append({
+                "_id": str(item["_id"]),
+                "content_id": item.get("title_lower"),
+                "content_type": "series",
+                "title": content_data.get("title", "Unknown"),
+                "description": content_data.get("description", ""),
+                "poster_file_id": content_data.get("poster_file_id", ""),
+                "order": item.get("position", 0),
+                "enabled": item.get("enabled", True)
+            })
+
+    return web.json_response(trending_list)
+
+@routes.post("/api/trending/add")
+async def add_trending_handler(request):
+    check_auth(request)
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"error": "Invalid JSON"}, status=400)
+
+    content_id = data.get("content_id", "").strip()
+    content_type = data.get("content_type", "series").strip()
+    
+    if not content_id:
+        return web.json_response({"error": "Content ID is required"}, status=400)
+
+    # Check if content exists
+    if content_type == "series":
+        existing_content = await series_col.find_one({"title_lower": content_id})
+        if not existing_content:
+            return web.json_response({"error": "Series not found"}, status=404)
+
+    # Check if already in trending
+    existing_trending = await trending_col.find_one({"title_lower": content_id})
+    if existing_trending:
+        return web.json_response({"error": "This content is already in trending"}, status=400)
+
+    # Get next position number
+    last_item = await trending_col.find_one({}, sort=[("position", -1)])
+    next_position = (last_item.get("position", 0) + 1) if last_item else 1
+
+    await trending_col.insert_one({
+        "title_lower": content_id,
+        "position": next_position,
+        "enabled": True
+    })
+
+    return web.json_response({"status": "success"})
+
+@routes.post("/api/trending/{item_id}/toggle")
+async def toggle_trending_handler(request):
+    check_auth(request)
+    item_id = request.match_info["item_id"]
+    
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"error": "Invalid JSON"}, status=400)
+
+    enabled = data.get("enabled", True)
+
+    result = await trending_col.update_one(
+        {"_id": ObjectId(item_id)},
+        {"$set": {"enabled": enabled}}
+    )
+
+    if result.modified_count > 0:
+        return web.json_response({"status": "success"})
+    else:
+        return web.json_response({"error": "Item not found"}, status=404)
+
+@routes.post("/api/trending/{item_id}/move-up")
+async def move_trending_up_handler(request):
+    check_auth(request)
+    item_id = request.match_info["item_id"]
+    
+    # Find the current item
+    current_item = await trending_col.find_one({"_id": ObjectId(item_id)})
+    if not current_item:
+        return web.json_response({"error": "Item not found"}, status=404)
+    
+    current_position = current_item.get("position", 0)
+    
+    # Find the item with the next lower position
+    prev_item = await trending_col.find_one(
+        {"position": {"$lt": current_position}},
+        sort=[("position", -1)]
+    )
+    
+    if prev_item:
+        prev_position = prev_item.get("position", 0)
+        
+        # Swap positions
+        await trending_col.update_one(
+            {"_id": ObjectId(item_id)},
+            {"$set": {"position": prev_position}}
+        )
+        await trending_col.update_one(
+            {"_id": prev_item["_id"]},
+            {"$set": {"position": current_position}}
+        )
+    
+    return web.json_response({"status": "success"})
+
+@routes.post("/api/trending/{item_id}/move-down")
+async def move_trending_down_handler(request):
+    check_auth(request)
+    item_id = request.match_info["item_id"]
+    
+    # Find the current item
+    current_item = await trending_col.find_one({"_id": ObjectId(item_id)})
+    if not current_item:
+        return web.json_response({"error": "Item not found"}, status=404)
+    
+    current_position = current_item.get("position", 0)
+    
+    # Find the item with the next higher position
+    next_item = await trending_col.find_one(
+        {"position": {"$gt": current_position}},
+        sort=[("position", 1)]
+    )
+    
+    if next_item:
+        next_position = next_item.get("position", 0)
+        
+        # Swap positions
+        await trending_col.update_one(
+            {"_id": ObjectId(item_id)},
+            {"$set": {"position": next_position}}
+        )
+        await trending_col.update_one(
+            {"_id": next_item["_id"]},
+            {"$set": {"position": current_position}}
+        )
+    
+    return web.json_response({"status": "success"})
+
+@routes.delete("/api/trending/{item_id}")
+async def delete_trending_handler(request):
+    check_auth(request)
+    item_id = request.match_info["item_id"]
+
+    result = await trending_col.delete_one({"_id": ObjectId(item_id)})
+    if result.deleted_count > 0:
+        return web.json_response({"status": "success"})
+    else:
+        return web.json_response({"error": "Item not found"}, status=404)
+
+# --- LATEST UPLOADS CRUD ENDPOINTS ---
+
+@routes.get("/api/latest")
+async def get_latest_handler(request):
+    check_auth(request)
+    
+    query_params = request.query
+    search_q = query_params.get("q", "").strip().lower()
+    enabled_filter = query_params.get("enabled", "").strip()
+
+    filter_query = {}
+    if search_q:
+        filter_query["title_lower"] = {"$regex": search_q, "$options": "i"}
+    # Latest uploads don't have enabled field in the current schema
+    
+    cursor = latest_col.find(filter_query).sort("position", 1)
+    latest_list = []
+    async for item in cursor:
+        # Get content details from series
+        content_data = await series_col.find_one({"title_lower": item.get("title_lower")})
+        if content_data:
+            latest_list.append({
+                "_id": str(item["_id"]),
+                "content_id": item.get("title_lower"),
+                "content_type": "series",
+                "title": content_data.get("title", "Unknown"),
+                "description": content_data.get("description", ""),
+                "poster_file_id": content_data.get("poster_file_id", ""),
+                "order": item.get("position", 0),
+                "enabled": item.get("enabled", True)  # Default to true for latest uploads
+            })
+
+    return web.json_response(latest_list)
+
+@routes.post("/api/latest/add")
+async def add_latest_handler(request):
+    check_auth(request)
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"error": "Invalid JSON"}, status=400)
+
+    content_id = data.get("content_id", "").strip()
+    content_type = data.get("content_type", "series").strip()
+    
+    if not content_id:
+        return web.json_response({"error": "Content ID is required"}, status=400)
+
+    # Check if content exists
+    if content_type == "series":
+        existing_content = await series_col.find_one({"title_lower": content_id})
+        if not existing_content:
+            return web.json_response({"error": "Series not found"}, status=404)
+
+    # Check if already in latest uploads
+    existing_latest = await latest_col.find_one({"title_lower": content_id})
+    if existing_latest:
+        return web.json_response({"error": "This content is already in latest uploads"}, status=400)
+
+    # Get next position number
+    last_item = await latest_col.find_one({}, sort=[("position", -1)])
+    next_position = (last_item.get("position", 0) + 1) if last_item else 1
+
+    await latest_col.insert_one({
+        "title_lower": content_id,
+        "position": next_position,
+        "enabled": True  # Add enabled field for consistency
+    })
+
+    return web.json_response({"status": "success"})
+
+@routes.post("/api/latest/{item_id}/toggle")
+async def toggle_latest_handler(request):
+    check_auth(request)
+    item_id = request.match_info["item_id"]
+    
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"error": "Invalid JSON"}, status=400)
+
+    enabled = data.get("enabled", True)
+
+    result = await latest_col.update_one(
+        {"_id": ObjectId(item_id)},
+        {"$set": {"enabled": enabled}}
+    )
+
+    if result.modified_count > 0:
+        return web.json_response({"status": "success"})
+    else:
+        return web.json_response({"error": "Item not found"}, status=404)
+
+@routes.post("/api/latest/{item_id}/move-up")
+async def move_latest_up_handler(request):
+    check_auth(request)
+    item_id = request.match_info["item_id"]
+    
+    # Find the current item
+    current_item = await latest_col.find_one({"_id": ObjectId(item_id)})
+    if not current_item:
+        return web.json_response({"error": "Item not found"}, status=404)
+    
+    current_position = current_item.get("position", 0)
+    
+    # Find the item with the next lower position
+    prev_item = await latest_col.find_one(
+        {"position": {"$lt": current_position}},
+        sort=[("position", -1)]
+    )
+    
+    if prev_item:
+        prev_position = prev_item.get("position", 0)
+        
+        # Swap positions
+        await latest_col.update_one(
+            {"_id": ObjectId(item_id)},
+            {"$set": {"position": prev_position}}
+        )
+        await latest_col.update_one(
+            {"_id": prev_item["_id"]},
+            {"$set": {"position": current_position}}
+        )
+    
+    return web.json_response({"status": "success"})
+
+@routes.post("/api/latest/{item_id}/move-down")
+async def move_latest_down_handler(request):
+    check_auth(request)
+    item_id = request.match_info["item_id"]
+    
+    # Find the current item
+    current_item = await latest_col.find_one({"_id": ObjectId(item_id)})
+    if not current_item:
+        return web.json_response({"error": "Item not found"}, status=404)
+    
+    current_position = current_item.get("position", 0)
+    
+    # Find the item with the next higher position
+    next_item = await latest_col.find_one(
+        {"position": {"$gt": current_position}},
+        sort=[("position", 1)]
+    )
+    
+    if next_item:
+        next_position = next_item.get("position", 0)
+        
+        # Swap positions
+        await latest_col.update_one(
+            {"_id": ObjectId(item_id)},
+            {"$set": {"position": next_position}}
+        )
+        await latest_col.update_one(
+            {"_id": next_item["_id"]},
+            {"$set": {"position": current_position}}
+        )
+    
+    return web.json_response({"status": "success"})
+
+@routes.delete("/api/latest/{item_id}")
+async def delete_latest_handler(request):
+    check_auth(request)
+    item_id = request.match_info["item_id"]
+
+    result = await latest_col.delete_one({"_id": ObjectId(item_id)})
+    if result.deleted_count > 0:
+        return web.json_response({"status": "success"})
+    else:
+        return web.json_response({"error": "Item not found"}, status=404)

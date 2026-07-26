@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -7,10 +8,12 @@
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap"
+        rel="stylesheet">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
-    
+
     <style>
         :root {
             --bg-base: #0b0f19;
@@ -18,18 +21,18 @@
             --bg-input: rgba(31, 41, 55, 0.5);
             --border-color: rgba(255, 255, 255, 0.08);
             --border-hover: rgba(99, 102, 241, 0.4);
-            
+
             --primary: #6366f1;
             --primary-hover: #4f46e5;
             --primary-glow: rgba(99, 102, 241, 0.15);
-            
+
             --accent: #a855f7;
             --success: #10b981;
             --error: #ef4444;
             --warning: #f59e0b;
             --text-main: #f3f4f6;
             --text-muted: #9ca3af;
-            
+
             --transition-speed: 0.25s;
             --font-main: 'Plus Jakarta Sans', sans-serif;
             --font-title: 'Outfit', sans-serif;
@@ -56,13 +59,16 @@
             width: 8px;
             height: 8px;
         }
+
         ::-webkit-scrollbar-track {
             background: #0f172a;
         }
+
         ::-webkit-scrollbar-thumb {
             background: #334155;
             border-radius: 4px;
         }
+
         ::-webkit-scrollbar-thumb:hover {
             background: #475569;
         }
@@ -74,17 +80,18 @@
             left: -10%;
             width: 50vw;
             height: 50vh;
-            background: radial-gradient(circle, rgba(99, 102, 241, 0.08) 0%, rgba(0,0,0,0) 70%);
+            background: radial-gradient(circle, rgba(99, 102, 241, 0.08) 0%, rgba(0, 0, 0, 0) 70%);
             z-index: -1;
             pointer-events: none;
         }
+
         .glow-2 {
             position: fixed;
             bottom: -10%;
             right: -10%;
             width: 50vw;
             height: 50vh;
-            background: radial-gradient(circle, rgba(168, 85, 247, 0.06) 0%, rgba(0,0,0,0) 70%);
+            background: radial-gradient(circle, rgba(168, 85, 247, 0.06) 0%, rgba(0, 0, 0, 0) 70%);
             z-index: -1;
             pointer-events: none;
         }
@@ -402,10 +409,21 @@
             color: var(--primary);
         }
 
-        .stat-card:nth-child(2) .stat-icon { color: var(--accent); }
-        .stat-card:nth-child(3) .stat-icon { color: var(--success); }
-        .stat-card:nth-child(4) .stat-icon { color: var(--warning); }
-        .stat-card:nth-child(5) .stat-icon { color: #f43f5e; }
+        .stat-card:nth-child(2) .stat-icon {
+            color: var(--accent);
+        }
+
+        .stat-card:nth-child(3) .stat-icon {
+            color: var(--success);
+        }
+
+        .stat-card:nth-child(4) .stat-icon {
+            color: var(--warning);
+        }
+
+        .stat-card:nth-child(5) .stat-icon {
+            color: #f43f5e;
+        }
 
         .stat-info {
             display: flex;
@@ -784,8 +802,8 @@
             letter-spacing: 0.5px;
         }
 
-        .form-group input, 
-        .form-group textarea, 
+        .form-group input,
+        .form-group textarea,
         .form-group select {
             width: 100%;
             padding: 12px;
@@ -798,8 +816,8 @@
             transition: all var(--transition-speed);
         }
 
-        .form-group input:focus, 
-        .form-group textarea:focus, 
+        .form-group input:focus,
+        .form-group textarea:focus,
         .form-group select:focus {
             outline: none;
             border-color: var(--primary);
@@ -823,7 +841,7 @@
         }
 
         .file-upload-btn {
-            background: rgba(255,255,255,0.05);
+            background: rgba(255, 255, 255, 0.05);
             border: 1px solid var(--border-color);
             padding: 12px 16px;
             border-radius: 10px;
@@ -838,7 +856,7 @@
         }
 
         .file-upload-btn:hover {
-            background: rgba(255,255,255,0.1);
+            background: rgba(255, 255, 255, 0.1);
         }
 
         .file-upload-wrapper input[type=file] {
@@ -894,7 +912,7 @@
             justify-content: space-between;
             align-items: center;
             margin-bottom: 16px;
-            border-bottom: 1px solid rgba(255,255,255,0.03);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
             padding-bottom: 10px;
         }
 
@@ -961,7 +979,7 @@
         }
 
         .checkbox-label:hover {
-            background: rgba(255,255,255,0.03);
+            background: rgba(255, 255, 255, 0.03);
         }
 
         .checkbox-label input {
@@ -996,9 +1014,17 @@
             max-width: 400px;
         }
 
-        .toast-success { border-left: 4px solid var(--success); }
-        .toast-error { border-left: 4px solid var(--error); }
-        .toast-info { border-left: 4px solid var(--primary); }
+        .toast-success {
+            border-left: 4px solid var(--success);
+        }
+
+        .toast-error {
+            border-left: 4px solid var(--error);
+        }
+
+        .toast-info {
+            border-left: 4px solid var(--primary);
+        }
 
         /* --- SKELETON / LOADING LOOPS --- */
         .spinner {
@@ -1006,7 +1032,7 @@
         }
 
         .skeleton {
-            background: linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.03) 75%);
+            background: linear-gradient(90deg, rgba(255, 255, 255, 0.03) 25%, rgba(255, 255, 255, 0.08) 50%, rgba(255, 255, 255, 0.03) 75%);
             background-size: 200% 100%;
             animation: loading 1.5s infinite;
             border-radius: 12px;
@@ -1014,22 +1040,51 @@
 
         /* --- ANIMATIONS --- */
         @keyframes slideUp {
-            from { opacity: 0; transform: translateY(20px); }
-            to { opacity: 1; transform: translateY(0); }
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
+
         @keyframes modalIn {
-            from { opacity: 0; transform: scale(0.95); }
-            to { opacity: 1; transform: scale(1); }
+            from {
+                opacity: 0;
+                transform: scale(0.95);
+            }
+
+            to {
+                opacity: 1;
+                transform: scale(1);
+            }
         }
+
         @keyframes toastIn {
-            from { opacity: 0; transform: translateX(50px); }
-            to { opacity: 1; transform: translateX(0); }
+            from {
+                opacity: 0;
+                transform: translateX(50px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
         }
+
         @keyframes spin {
-            to { transform: rotate(360deg); }
+            to {
+                transform: rotate(360deg);
+            }
         }
+
         @keyframes loading {
-            to { background-position: -200% 0; }
+            to {
+                background-position: -200% 0;
+            }
         }
 
         /* Empty state styling */
@@ -1087,6 +1142,7 @@
         }
     </style>
 </head>
+
 <body>
 
     <!-- Backdrops -->
@@ -1104,7 +1160,7 @@
             </div>
             <h2>Admin Web Access</h2>
             <p>Enter password to unlock the FileStore CMS</p>
-            
+
             <form id="login-form">
                 <div class="input-group">
                     <label for="password">Security Password</label>
@@ -1115,7 +1171,7 @@
                         </button>
                     </div>
                 </div>
-                
+
                 <button type="submit" class="btn-primary" id="login-submit-btn">
                     <span>Unlock Dashboard</span>
                     <i data-lucide="unlock" size="18"></i>
@@ -1147,6 +1203,14 @@
                     <div class="nav-item" onclick="switchView('groups')" id="nav-groups">
                         <i data-lucide="folder-heart"></i>
                         <span>Groups CRUD</span>
+                    </div>
+                    <div class="nav-item" onclick="switchView('trending')" id="nav-trending">
+                        <i data-lucide="trending-up"></i>
+                        <span>🔥 Trending</span>
+                    </div>
+                    <div class="nav-item" onclick="switchView('latest')" id="nav-latest">
+                        <i data-lucide="clock"></i>
+                        <span>🆕 Latest Uploads</span>
                     </div>
                 </div>
             </div>
@@ -1182,6 +1246,20 @@
                         <div class="stat-info">
                             <span class="stat-label">Total Groups</span>
                             <span class="stat-value" id="stat-total-groups">0</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon"><i data-lucide="trending-up"></i></div>
+                        <div class="stat-info">
+                            <span class="stat-label">Trending Items</span>
+                            <span class="stat-value" id="stat-total-trending">0</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon"><i data-lucide="clock"></i></div>
+                        <div class="stat-info">
+                            <span class="stat-label">Latest Items</span>
+                            <span class="stat-value" id="stat-total-latest">0</span>
                         </div>
                     </div>
                     <div class="stat-card">
@@ -1233,7 +1311,8 @@
                 <div class="controls-row">
                     <div class="search-box">
                         <i data-lucide="search"></i>
-                        <input type="text" id="series-search-input" placeholder="Search by name or keywords..." oninput="fetchSeries()">
+                        <input type="text" id="series-search-input" placeholder="Search by name or keywords..."
+                            oninput="fetchSeries()">
                     </div>
                     <select class="select-filter" id="series-filter-status" onchange="fetchSeries()">
                         <option value="">All Statuses</option>
@@ -1264,6 +1343,68 @@
                     <!-- Populated dynamically -->
                 </div>
             </div>
+
+            <!-- D. TRENDING MANAGEMENT VIEW PANEL -->
+            <div id="view-trending" class="content-view" style="display: none;">
+                <div class="view-header">
+                    <div>
+                        <h2>🔥 Trending Management</h2>
+                        <p>Manage trending movies and series displayed to users</p>
+                    </div>
+                    <button class="btn-action" onclick="openTrendingModal()">
+                        <i data-lucide="plus-circle"></i>
+                        <span>Add Trending Item</span>
+                    </button>
+                </div>
+
+                <div class="controls-row">
+                    <div class="search-box">
+                        <i data-lucide="search"></i>
+                        <input type="text" id="trending-search-input" placeholder="Search trending items..."
+                            oninput="fetchTrending()">
+                    </div>
+                    <select class="select-filter" id="trending-filter-status" onchange="fetchTrending()">
+                        <option value="">All Items</option>
+                        <option value="true">Enabled Only</option>
+                        <option value="false">Disabled Only</option>
+                    </select>
+                </div>
+
+                <div class="items-grid" id="trending-grid">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+
+            <!-- E. LATEST UPLOADS MANAGEMENT VIEW PANEL -->
+            <div id="view-latest" class="content-view" style="display: none;">
+                <div class="view-header">
+                    <div>
+                        <h2>🆕 Latest Uploads Management</h2>
+                        <p>Manage latest uploads displayed to users</p>
+                    </div>
+                    <button class="btn-action" onclick="openLatestModal()">
+                        <i data-lucide="plus-circle"></i>
+                        <span>Add Latest Item</span>
+                    </button>
+                </div>
+
+                <div class="controls-row">
+                    <div class="search-box">
+                        <i data-lucide="search"></i>
+                        <input type="text" id="latest-search-input" placeholder="Search latest items..."
+                            oninput="fetchLatest()">
+                    </div>
+                    <select class="select-filter" id="latest-filter-status" onchange="fetchLatest()">
+                        <option value="">All Items</option>
+                        <option value="true">Enabled Only</option>
+                        <option value="false">Disabled Only</option>
+                    </select>
+                </div>
+
+                <div class="items-grid" id="latest-grid">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
         </main>
     </div>
 
@@ -1277,13 +1418,13 @@
             <div class="modal-body">
                 <form id="series-form">
                     <input type="hidden" id="edit-series-old-key">
-                    
+
                     <div class="form-grid">
                         <div class="form-group form-col-full">
                             <label>Series Title*</label>
                             <input type="text" id="series-title" placeholder="e.g. Game of Thrones" required>
                         </div>
-                        
+
                         <div class="form-group">
                             <label>Status</label>
                             <select id="series-status">
@@ -1300,20 +1441,24 @@
                         <div class="form-group form-col-full">
                             <label>Poster Image (Telegram File ID)*</label>
                             <div class="upload-input-group">
-                                <input type="text" id="series-poster" placeholder="Paste File ID or click upload to send a photo" required style="flex-grow: 1;">
+                                <input type="text" id="series-poster"
+                                    placeholder="Paste File ID or click upload to send a photo" required
+                                    style="flex-grow: 1;">
                                 <div class="file-upload-wrapper">
                                     <button type="button" class="file-upload-btn" id="upload-poster-btn">
                                         <i data-lucide="upload-cloud"></i>
                                         <span id="upload-btn-text">Upload File</span>
                                     </button>
-                                    <input type="file" id="poster-file-input" accept="image/*" onchange="uploadPosterFile()">
+                                    <input type="file" id="poster-file-input" accept="image/*"
+                                        onchange="uploadPosterFile()">
                                 </div>
                             </div>
                         </div>
 
                         <div class="form-group form-col-full">
                             <label>Description</label>
-                            <textarea id="series-description" placeholder="A brief overview or synopsis of the series..."></textarea>
+                            <textarea id="series-description"
+                                placeholder="A brief overview or synopsis of the series..."></textarea>
                         </div>
                     </div>
 
@@ -1325,7 +1470,8 @@
                                 <select id="select-season-number" class="select-filter" style="padding: 6px 12px;">
                                     <!-- Season 1 to 30 options dynamically populated -->
                                 </select>
-                                <button type="button" class="btn-action" style="padding: 6px 12px;" onclick="addSeasonNode()">
+                                <button type="button" class="btn-action" style="padding: 6px 12px;"
+                                    onclick="addSeasonNode()">
                                     <i data-lucide="plus"></i> Add Season
                                 </button>
                             </div>
@@ -1339,7 +1485,8 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn-action btn-secondary" onclick="closeSeriesModal()">Cancel</button>
-                <button type="button" class="btn-action" onclick="saveSeriesForm()" id="series-save-btn">Save Content</button>
+                <button type="button" class="btn-action" onclick="saveSeriesForm()" id="series-save-btn">Save
+                    Content</button>
             </div>
         </div>
     </div>
@@ -1354,7 +1501,7 @@
             <div class="modal-body">
                 <form id="group-form">
                     <input type="hidden" id="edit-group-old-key">
-                    
+
                     <div class="form-grid" style="grid-template-columns: 1fr;">
                         <div class="form-group">
                             <label>Group Name*</label>
@@ -1364,20 +1511,23 @@
                         <div class="form-group">
                             <label>Poster Image (Telegram File ID)</label>
                             <div class="upload-input-group">
-                                <input type="text" id="group-poster" placeholder="Paste File ID or click upload to send a photo" style="flex-grow: 1;">
+                                <input type="text" id="group-poster"
+                                    placeholder="Paste File ID or click upload to send a photo" style="flex-grow: 1;">
                                 <div class="file-upload-wrapper">
                                     <button type="button" class="file-upload-btn" id="group-upload-poster-btn">
                                         <i data-lucide="upload-cloud"></i>
                                         <span id="group-upload-btn-text">Upload File</span>
                                     </button>
-                                    <input type="file" id="group-poster-file-input" accept="image/*" onchange="uploadGroupPosterFile()">
+                                    <input type="file" id="group-poster-file-input" accept="image/*"
+                                        onchange="uploadGroupPosterFile()">
                                 </div>
                             </div>
                         </div>
 
                         <div class="form-group">
                             <label>Description</label>
-                            <textarea id="group-description" placeholder="A short description for the group..."></textarea>
+                            <textarea id="group-description"
+                                placeholder="A short description for the group..."></textarea>
                         </div>
 
                         <div class="form-group">
@@ -1396,7 +1546,8 @@
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn-action btn-secondary" onclick="closeGroupModal()">Cancel</button>
-                <button type="button" class="btn-action" onclick="saveGroupForm()" id="group-save-btn">Save Group</button>
+                <button type="button" class="btn-action" onclick="saveGroupForm()" id="group-save-btn">Save
+                    Group</button>
             </div>
         </div>
     </div>
@@ -1418,6 +1569,58 @@
         </div>
     </div>
 
+    <!-- --- ADD TRENDING ITEM MODAL --- -->
+    <div id="trending-modal" class="modal-overlay">
+        <div class="modal" style="max-width: 900px;">
+            <div class="modal-header">
+                <h3>Add Item to Trending</h3>
+                <button class="modal-close" onclick="closeTrendingModal()"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Search Existing Content</label>
+                    <div class="search-box">
+                        <i data-lucide="search"></i>
+                        <input type="text" id="trending-content-search" placeholder="Search series by title..."
+                            oninput="searchContentForTrending()">
+                    </div>
+                </div>
+                <div id="trending-content-results" class="items-grid" style="max-height: 400px; overflow-y: auto;">
+                    <!-- Search results will be populated here -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-action btn-secondary" onclick="closeTrendingModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- --- ADD LATEST ITEM MODAL --- -->
+    <div id="latest-modal" class="modal-overlay">
+        <div class="modal" style="max-width: 900px;">
+            <div class="modal-header">
+                <h3>Add Item to Latest Uploads</h3>
+                <button class="modal-close" onclick="closeLatestModal()"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Search Existing Content</label>
+                    <div class="search-box">
+                        <i data-lucide="search"></i>
+                        <input type="text" id="latest-content-search" placeholder="Search series by title..."
+                            oninput="searchContentForLatest()">
+                    </div>
+                </div>
+                <div id="latest-content-results" class="items-grid" style="max-height: 400px; overflow-y: auto;">
+                    <!-- Search results will be populated here -->
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-action btn-secondary" onclick="closeLatestModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
 
     <!-- --- APPLICATION SCRIPTS --- -->
     <script>
@@ -1425,7 +1628,7 @@
         let apiToken = localStorage.getItem("dashboard_token") || "";
         let currentView = "dashboard";
         let allSeriesList = []; // Holds list of series for search/filtering and selectors
-        
+
         // Modal Confirm callbacks
         let confirmCallback = null;
 
@@ -1472,11 +1675,11 @@
 
         function switchView(viewName) {
             currentView = viewName;
-            
+
             // Toggle sidebar highlights
             document.querySelectorAll(".nav-item").forEach(item => item.classList.remove("active"));
             document.getElementById(`nav-${viewName}`).classList.add("active");
-            
+
             // Toggle view containers
             document.querySelectorAll(".content-view").forEach(view => view.style.display = "none");
             document.getElementById(`view-${viewName}`).style.display = "block";
@@ -1488,6 +1691,10 @@
                 fetchSeries();
             } else if (viewName === "groups") {
                 fetchGroups();
+            } else if (viewName === "trending") {
+                fetchTrending();
+            } else if (viewName === "latest") {
+                fetchLatest();
             }
         }
 
@@ -1508,7 +1715,7 @@
             const container = document.getElementById("toast-container");
             const toast = document.createElement("div");
             toast.className = `toast toast-${type}`;
-            
+
             let iconName = "check-circle2";
             if (type === "error") iconName = "alert-circle";
             if (type === "info") iconName = "info";
@@ -1531,7 +1738,7 @@
         async function apiFetch(url, options = {}) {
             if (!options.headers) options.headers = {};
             options.headers["Authorization"] = `Bearer ${apiToken}`;
-            
+
             try {
                 const response = await fetch(url, options);
                 if (response.status === 401) {
@@ -1562,7 +1769,7 @@
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ password })
                 });
-                
+
                 const data = await res.json();
                 if (res.ok) {
                     apiToken = data.token;
@@ -1587,8 +1794,8 @@
                     method: "POST",
                     headers: { "Authorization": `Bearer ${apiToken}` }
                 });
-            } catch (e) {}
-            
+            } catch (e) { }
+
             apiToken = "";
             localStorage.removeItem("dashboard_token");
             showLogin();
@@ -1605,6 +1812,8 @@
                     document.getElementById("stat-ongoing-series").textContent = data.ongoing_series;
                     document.getElementById("stat-completed-series").textContent = data.completed_series;
                     document.getElementById("stat-total-seasons").textContent = data.total_seasons;
+                    document.getElementById("stat-total-trending").textContent = data.total_trending || 0;
+                    document.getElementById("stat-total-latest").textContent = data.total_latest || 0;
 
                     // Latest content populate
                     const latestList = document.getElementById("dashboard-latest-list");
@@ -1638,14 +1847,14 @@
                     });
                     lucide.createIcons();
                 }
-            } catch (err) {}
+            } catch (err) { }
         }
 
         // --- SERIES VIEW & MANAGEMENT CODES ---
         async function fetchSeries() {
             const search = document.getElementById("series-search-input").value;
             const status = document.getElementById("series-filter-status").value;
-            
+
             const grid = document.getElementById("series-grid");
             grid.innerHTML = `
                 <div class="skeleton" style="height: 250px; grid-column: 1/-1;"></div>
@@ -1657,7 +1866,7 @@
                     const data = await res.json();
                     allSeriesList = data; // Cache globally
                     grid.innerHTML = "";
-                    
+
                     if (data.length === 0) {
                         grid.innerHTML = `
                             <div class="empty-state" style="grid-column: 1/-1;">
@@ -1673,8 +1882,8 @@
                     data.forEach(item => {
                         const card = document.createElement("div");
                         card.className = "item-card";
-                        
-                        const statusBadge = item.status === "Ongoing" 
+
+                        const statusBadge = item.status === "Ongoing"
                             ? `<span class="badge badge-ongoing">Ongoing</span>`
                             : `<span class="badge badge-completed">Completed</span>`;
 
@@ -1719,7 +1928,7 @@
                     });
                     lucide.createIcons();
                 }
-            } catch (err) {}
+            } catch (err) { }
         }
 
         // Upload files
@@ -1730,7 +1939,7 @@
 
             const textSpan = document.getElementById("upload-btn-text");
             textSpan.textContent = "Uploading...";
-            
+
             const formData = new FormData();
             formData.append("poster", file);
 
@@ -1739,7 +1948,7 @@
                     method: "POST",
                     body: formData
                 });
-                
+
                 const data = await res.json();
                 if (res.ok) {
                     document.getElementById("series-poster").value = data.file_id;
@@ -1763,7 +1972,7 @@
 
             const textSpan = document.getElementById("group-upload-btn-text");
             textSpan.textContent = "Uploading...";
-            
+
             const formData = new FormData();
             formData.append("poster", file);
 
@@ -1772,7 +1981,7 @@
                     method: "POST",
                     body: formData
                 });
-                
+
                 const data = await res.json();
                 if (res.ok) {
                     document.getElementById("group-poster").value = data.file_id;
@@ -1791,7 +2000,7 @@
         // Season Builder logic
         function addSeasonNode(seasonName = "", qualities = {}) {
             const builderList = document.getElementById("seasons-builder-list");
-            
+
             if (!seasonName) {
                 seasonName = document.getElementById("select-season-number").value;
             }
@@ -1905,12 +2114,12 @@
             openSeriesModal(true);
             document.getElementById("series-modal-title").textContent = `Edit Series: ${series.title}`;
             document.getElementById("edit-series-old-key").value = series.title_lower;
-            
+
             document.getElementById("series-title").value = series.title;
             document.getElementById("series-description").value = series.description;
             document.getElementById("series-poster").value = series.poster_file_id;
             document.getElementById("series-status").value = series.status;
-            
+
             // keywords
             const kwList = series.keywords ? series.keywords.filter(k => k !== series.title_lower) : [];
             document.getElementById("series-keywords").value = kwList.join(", ");
@@ -1928,7 +2137,7 @@
         async function saveSeriesForm() {
             const title = document.getElementById("series-title").value.trim();
             const poster = document.getElementById("series-poster").value.trim();
-            
+
             if (!title || !poster) {
                 showToast("Title and Poster Image File ID are required fields.", "error");
                 return;
@@ -1937,7 +2146,7 @@
             const oldKey = document.getElementById("edit-series-old-key").value;
             const description = document.getElementById("series-description").value.trim();
             const status = document.getElementById("series-status").value;
-            
+
             // Keywords parser
             const kws = document.getElementById("series-keywords").value.split(",")
                 .map(k => k.trim())
@@ -2010,7 +2219,7 @@
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(payload)
                 });
-                
+
                 const data = await res.json();
                 if (res.ok) {
                     showToast("Series saved successfully!", "success");
@@ -2056,7 +2265,7 @@
                 if (sRes.ok) {
                     allSeriesList = await sRes.json();
                 }
-            } catch (e) {}
+            } catch (e) { }
 
             try {
                 const res = await apiFetch("/api/groups");
@@ -2119,7 +2328,7 @@
                     });
                     lucide.createIcons();
                 }
-            } catch (err) {}
+            } catch (err) { }
         }
 
         // Open/Close group modal
@@ -2165,18 +2374,18 @@
                     const groups = await res.json();
                     group = groups.find(g => g.name_lower === nameLower);
                 }
-            } catch(e) {}
+            } catch (e) { }
 
             if (!group) return;
 
             openGroupModal(true);
             document.getElementById("group-modal-title").textContent = `Edit Group: ${group.name}`;
             document.getElementById("edit-group-old-key").value = group.name_lower;
-            
+
             document.getElementById("group-name").value = group.name;
             document.getElementById("group-description").value = group.description;
             document.getElementById("group-poster").value = group.poster_file_id;
-            
+
             // Keywords
             const kwList = group.keywords ? group.keywords.filter(k => k !== group.name_lower) : [];
             document.getElementById("group-keywords").value = kwList.join(", ");
@@ -2201,7 +2410,7 @@
             const oldKey = document.getElementById("edit-group-old-key").value;
             const description = document.getElementById("group-description").value.trim();
             const poster = document.getElementById("group-poster").value.trim();
-            
+
             const kws = document.getElementById("group-keywords").value.split(",")
                 .map(k => k.trim())
                 .filter(k => k.length > 0);
@@ -2237,7 +2446,7 @@
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(payload)
                 });
-                
+
                 const data = await res.json();
                 if (res.ok) {
                     showToast("Group saved successfully!", "success");
@@ -2277,7 +2486,7 @@
             document.getElementById("confirm-modal").style.display = "flex";
             document.getElementById("confirm-title").textContent = title;
             document.getElementById("confirm-message").textContent = message;
-            
+
             confirmCallback = callback;
         }
 
@@ -2297,9 +2506,494 @@
                 new URL(string);
                 return true;
             } catch (_) {
-                return false;  
+                return false;
             }
+        }
+
+        // --- TRENDING MANAGEMENT FUNCTIONS ---
+        async function fetchTrending() {
+            const search = document.getElementById("trending-search-input").value;
+            const enabled = document.getElementById("trending-filter-status").value;
+
+            const grid = document.getElementById("trending-grid");
+            grid.innerHTML = `<div class="skeleton" style="height: 250px; grid-column: 1/-1;"></div>`;
+
+            try {
+                let url = `/api/trending?q=${encodeURIComponent(search)}`;
+                if (enabled !== "") url += `&enabled=${enabled}`;
+
+                const res = await apiFetch(url);
+                if (res.ok) {
+                    const data = await res.json();
+                    grid.innerHTML = "";
+
+                    if (data.length === 0) {
+                        grid.innerHTML = `
+                            <div class="empty-state" style="grid-column: 1/-1;">
+                                <i data-lucide="trending-up" size="48"></i>
+                                <h3>No Trending Items</h3>
+                                <p>Add some content to trending to get started.</p>
+                            </div>
+                        `;
+                        lucide.createIcons();
+                        return;
+                    }
+
+                    data.forEach((item, index) => {
+                        const card = document.createElement("div");
+                        card.className = "item-card";
+
+                        const statusBadge = item.enabled
+                            ? `<span class="badge badge-ongoing">Enabled</span>`
+                            : `<span class="badge" style="background: rgba(239, 68, 68, 0.2); color: var(--error); border: 1px solid rgba(239, 68, 68, 0.3);">Disabled</span>`;
+
+                        let posterContent = `
+                            <div class="poster-placeholder">
+                                <i data-lucide="image" size="32"></i>
+                                <span>No Image</span>
+                            </div>
+                        `;
+                        if (item.poster_file_id) {
+                            posterContent = `
+                                <div class="poster-placeholder" style="background:#111; color: var(--success); font-family: monospace; font-size:10px; padding:10px; word-break:break-all; text-align:center;">
+                                    <i data-lucide="file-text" size="24" style="margin-bottom:8px; color:var(--primary);"></i>
+                                    <span>${item.poster_file_id}</span>
+                                </div>
+                            `;
+                        }
+
+                        card.innerHTML = `
+                            ${statusBadge}
+                            <div class="item-poster-wrapper">
+                                ${posterContent}
+                            </div>
+                            <div class="item-details">
+                                <h3 class="item-title" title="${item.title}">${item.title}</h3>
+                                <p class="item-desc">${item.description || 'No description available.'}</p>
+                                <div class="item-meta">
+                                    <span>📊 Order: ${item.order}</span>
+                                    <span>🎬 ${item.content_type}</span>
+                                </div>
+                                <div class="item-actions">
+                                    <button class="btn-icon ${item.enabled ? 'btn-icon-danger' : 'btn-icon-primary'}" onclick="toggleTrendingStatus('${item._id}', ${!item.enabled})" title="${item.enabled ? 'Disable' : 'Enable'}">
+                                        <i data-lucide="${item.enabled ? 'eye-off' : 'eye'}" size="18"></i>
+                                    </button>
+                                    <button class="btn-icon btn-icon-primary" onclick="moveTrendingUp('${item._id}')" title="Move Up" ${index === 0 ? 'style="opacity:0.5;" disabled' : ''}>
+                                        <i data-lucide="chevron-up" size="18"></i>
+                                    </button>
+                                    <button class="btn-icon btn-icon-primary" onclick="moveTrendingDown('${item._id}')" title="Move Down" ${index === data.length - 1 ? 'style="opacity:0.5;" disabled' : ''}>
+                                        <i data-lucide="chevron-down" size="18"></i>
+                                    </button>
+                                    <button class="btn-icon btn-icon-danger" onclick="deleteTrendingItem('${item._id}')" title="Remove">
+                                        <i data-lucide="trash-2" size="18"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                        grid.appendChild(card);
+                    });
+                    lucide.createIcons();
+                }
+            } catch (err) { }
+        }
+
+        function openTrendingModal() {
+            document.getElementById("trending-modal").style.display = "flex";
+            document.getElementById("trending-content-search").value = "";
+            document.getElementById("trending-content-results").innerHTML = "";
+            searchContentForTrending(); // Load all content initially
+        }
+
+        function closeTrendingModal() {
+            document.getElementById("trending-modal").style.display = "none";
+        }
+
+        async function searchContentForTrending() {
+            const search = document.getElementById("trending-content-search").value;
+            const resultsContainer = document.getElementById("trending-content-results");
+
+            resultsContainer.innerHTML = `<div class="skeleton" style="height: 150px; grid-column: 1/-1;"></div>`;
+
+            try {
+                const res = await apiFetch(`/api/series?q=${encodeURIComponent(search)}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    resultsContainer.innerHTML = "";
+
+                    if (data.length === 0) {
+                        resultsContainer.innerHTML = `
+                            <div class="empty-state" style="grid-column: 1/-1;">
+                                <p>No content found matching your search.</p>
+                            </div>
+                        `;
+                        return;
+                    }
+
+                    data.forEach(item => {
+                        const card = document.createElement("div");
+                        card.className = "item-card";
+                        card.style.cursor = "pointer";
+                        card.onclick = () => addToTrending(item.title_lower, item.title);
+
+                        let posterContent = `
+                            <div class="poster-placeholder">
+                                <i data-lucide="tv" size="24"></i>
+                                <span>Series</span>
+                            </div>
+                        `;
+
+                        card.innerHTML = `
+                            <div class="item-poster-wrapper" style="height: 120px;">
+                                ${posterContent}
+                            </div>
+                            <div class="item-details" style="padding: 12px;">
+                                <h4 style="font-size: 14px; margin-bottom: 4px;">${item.title}</h4>
+                                <p style="font-size: 12px; color: var(--text-muted);">${item.status} • ${item.seasons_count} Seasons</p>
+                                <div style="margin-top: 8px;">
+                                    <span class="btn-action" style="padding: 4px 8px; font-size: 11px;">
+                                        <i data-lucide="plus" size="12"></i> Add to Trending
+                                    </span>
+                                </div>
+                            </div>
+                        `;
+                        resultsContainer.appendChild(card);
+                    });
+                    lucide.createIcons();
+                }
+            } catch (err) { }
+        }
+
+        async function addToTrending(contentId, title) {
+            try {
+                const res = await apiFetch("/api/trending/add", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        content_id: contentId,
+                        content_type: "series"
+                    })
+                });
+
+                const data = await res.json();
+                if (res.ok) {
+                    showToast(`"${title}" added to trending!`, "success");
+                    closeTrendingModal();
+                    fetchTrending();
+                } else {
+                    showToast(data.error || "Failed to add to trending", "error");
+                }
+            } catch (e) {
+                showToast("Connection error", "error");
+            }
+        }
+
+        async function toggleTrendingStatus(id, enabled) {
+            try {
+                const res = await apiFetch(`/api/trending/${id}/toggle`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ enabled })
+                });
+
+                if (res.ok) {
+                    showToast(`Item ${enabled ? 'enabled' : 'disabled'}!`, "success");
+                    fetchTrending();
+                } else {
+                    const data = await res.json();
+                    showToast(data.error || "Failed to update status", "error");
+                }
+            } catch (e) {
+                showToast("Connection error", "error");
+            }
+        }
+
+        async function moveTrendingUp(id) {
+            try {
+                const res = await apiFetch(`/api/trending/${id}/move-up`, { method: "POST" });
+                if (res.ok) {
+                    fetchTrending();
+                } else {
+                    const data = await res.json();
+                    showToast(data.error || "Failed to reorder", "error");
+                }
+            } catch (e) {
+                showToast("Connection error", "error");
+            }
+        }
+
+        async function moveTrendingDown(id) {
+            try {
+                const res = await apiFetch(`/api/trending/${id}/move-down`, { method: "POST" });
+                if (res.ok) {
+                    fetchTrending();
+                } else {
+                    const data = await res.json();
+                    showToast(data.error || "Failed to reorder", "error");
+                }
+            } catch (e) {
+                showToast("Connection error", "error");
+            }
+        }
+
+        function deleteTrendingItem(id) {
+            openConfirmModal("Remove from Trending", "Are you sure you want to remove this item from trending? This won't delete the original content.", async () => {
+                try {
+                    const res = await apiFetch(`/api/trending/${id}`, { method: "DELETE" });
+                    if (res.ok) {
+                        showToast("Item removed from trending", "success");
+                        fetchTrending();
+                    } else {
+                        const data = await res.json();
+                        showToast(data.error || "Failed to remove", "error");
+                    }
+                } catch (e) {
+                    showToast("Connection error", "error");
+                }
+            });
+        }
+
+        // --- LATEST UPLOADS MANAGEMENT FUNCTIONS ---
+        async function fetchLatest() {
+            const search = document.getElementById("latest-search-input").value;
+            const enabled = document.getElementById("latest-filter-status").value;
+
+            const grid = document.getElementById("latest-grid");
+            grid.innerHTML = `<div class="skeleton" style="height: 250px; grid-column: 1/-1;"></div>`;
+
+            try {
+                let url = `/api/latest?q=${encodeURIComponent(search)}`;
+                if (enabled !== "") url += `&enabled=${enabled}`;
+
+                const res = await apiFetch(url);
+                if (res.ok) {
+                    const data = await res.json();
+                    grid.innerHTML = "";
+
+                    if (data.length === 0) {
+                        grid.innerHTML = `
+                            <div class="empty-state" style="grid-column: 1/-1;">
+                                <i data-lucide="clock" size="48"></i>
+                                <h3>No Latest Upload Items</h3>
+                                <p>Add some content to latest uploads to get started.</p>
+                            </div>
+                        `;
+                        lucide.createIcons();
+                        return;
+                    }
+
+                    data.forEach((item, index) => {
+                        const card = document.createElement("div");
+                        card.className = "item-card";
+
+                        const statusBadge = item.enabled
+                            ? `<span class="badge badge-ongoing">Enabled</span>`
+                            : `<span class="badge" style="background: rgba(239, 68, 68, 0.2); color: var(--error); border: 1px solid rgba(239, 68, 68, 0.3);">Disabled</span>`;
+
+                        let posterContent = `
+                            <div class="poster-placeholder">
+                                <i data-lucide="image" size="32"></i>
+                                <span>No Image</span>
+                            </div>
+                        `;
+                        if (item.poster_file_id) {
+                            posterContent = `
+                                <div class="poster-placeholder" style="background:#111; color: var(--success); font-family: monospace; font-size:10px; padding:10px; word-break:break-all; text-align:center;">
+                                    <i data-lucide="file-text" size="24" style="margin-bottom:8px; color:var(--primary);"></i>
+                                    <span>${item.poster_file_id}</span>
+                                </div>
+                            `;
+                        }
+
+                        card.innerHTML = `
+                            ${statusBadge}
+                            <div class="item-poster-wrapper">
+                                ${posterContent}
+                            </div>
+                            <div class="item-details">
+                                <h3 class="item-title" title="${item.title}">${item.title}</h3>
+                                <p class="item-desc">${item.description || 'No description available.'}</p>
+                                <div class="item-meta">
+                                    <span>📊 Order: ${item.order}</span>
+                                    <span>🎬 ${item.content_type}</span>
+                                </div>
+                                <div class="item-actions">
+                                    <button class="btn-icon ${item.enabled ? 'btn-icon-danger' : 'btn-icon-primary'}" onclick="toggleLatestStatus('${item._id}', ${!item.enabled})" title="${item.enabled ? 'Disable' : 'Enable'}">
+                                        <i data-lucide="${item.enabled ? 'eye-off' : 'eye'}" size="18"></i>
+                                    </button>
+                                    <button class="btn-icon btn-icon-primary" onclick="moveLatestUp('${item._id}')" title="Move Up" ${index === 0 ? 'style="opacity:0.5;" disabled' : ''}>
+                                        <i data-lucide="chevron-up" size="18"></i>
+                                    </button>
+                                    <button class="btn-icon btn-icon-primary" onclick="moveLatestDown('${item._id}')" title="Move Down" ${index === data.length - 1 ? 'style="opacity:0.5;" disabled' : ''}>
+                                        <i data-lucide="chevron-down" size="18"></i>
+                                    </button>
+                                    <button class="btn-icon btn-icon-danger" onclick="deleteLatestItem('${item._id}')" title="Remove">
+                                        <i data-lucide="trash-2" size="18"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                        grid.appendChild(card);
+                    });
+                    lucide.createIcons();
+                }
+            } catch (err) { }
+        }
+
+        function openLatestModal() {
+            document.getElementById("latest-modal").style.display = "flex";
+            document.getElementById("latest-content-search").value = "";
+            document.getElementById("latest-content-results").innerHTML = "";
+            searchContentForLatest(); // Load all content initially
+        }
+
+        function closeLatestModal() {
+            document.getElementById("latest-modal").style.display = "none";
+        }
+
+        async function searchContentForLatest() {
+            const search = document.getElementById("latest-content-search").value;
+            const resultsContainer = document.getElementById("latest-content-results");
+
+            resultsContainer.innerHTML = `<div class="skeleton" style="height: 150px; grid-column: 1/-1;"></div>`;
+
+            try {
+                const res = await apiFetch(`/api/series?q=${encodeURIComponent(search)}`);
+                if (res.ok) {
+                    const data = await res.json();
+                    resultsContainer.innerHTML = "";
+
+                    if (data.length === 0) {
+                        resultsContainer.innerHTML = `
+                            <div class="empty-state" style="grid-column: 1/-1;">
+                                <p>No content found matching your search.</p>
+                            </div>
+                        `;
+                        return;
+                    }
+
+                    data.forEach(item => {
+                        const card = document.createElement("div");
+                        card.className = "item-card";
+                        card.style.cursor = "pointer";
+                        card.onclick = () => addToLatest(item.title_lower, item.title);
+
+                        let posterContent = `
+                            <div class="poster-placeholder">
+                                <i data-lucide="tv" size="24"></i>
+                                <span>Series</span>
+                            </div>
+                        `;
+
+                        card.innerHTML = `
+                            <div class="item-poster-wrapper" style="height: 120px;">
+                                ${posterContent}
+                            </div>
+                            <div class="item-details" style="padding: 12px;">
+                                <h4 style="font-size: 14px; margin-bottom: 4px;">${item.title}</h4>
+                                <p style="font-size: 12px; color: var(--text-muted);">${item.status} • ${item.seasons_count} Seasons</p>
+                                <div style="margin-top: 8px;">
+                                    <span class="btn-action" style="padding: 4px 8px; font-size: 11px;">
+                                        <i data-lucide="plus" size="12"></i> Add to Latest
+                                    </span>
+                                </div>
+                            </div>
+                        `;
+                        resultsContainer.appendChild(card);
+                    });
+                    lucide.createIcons();
+                }
+            } catch (err) { }
+        }
+
+        async function addToLatest(contentId, title) {
+            try {
+                const res = await apiFetch("/api/latest/add", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        content_id: contentId,
+                        content_type: "series"
+                    })
+                });
+
+                const data = await res.json();
+                if (res.ok) {
+                    showToast(`"${title}" added to latest uploads!`, "success");
+                    closeLatestModal();
+                    fetchLatest();
+                } else {
+                    showToast(data.error || "Failed to add to latest uploads", "error");
+                }
+            } catch (e) {
+                showToast("Connection error", "error");
+            }
+        }
+
+        async function toggleLatestStatus(id, enabled) {
+            try {
+                const res = await apiFetch(`/api/latest/${id}/toggle`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ enabled })
+                });
+
+                if (res.ok) {
+                    showToast(`Item ${enabled ? 'enabled' : 'disabled'}!`, "success");
+                    fetchLatest();
+                } else {
+                    const data = await res.json();
+                    showToast(data.error || "Failed to update status", "error");
+                }
+            } catch (e) {
+                showToast("Connection error", "error");
+            }
+        }
+
+        async function moveLatestUp(id) {
+            try {
+                const res = await apiFetch(`/api/latest/${id}/move-up`, { method: "POST" });
+                if (res.ok) {
+                    fetchLatest();
+                } else {
+                    const data = await res.json();
+                    showToast(data.error || "Failed to reorder", "error");
+                }
+            } catch (e) {
+                showToast("Connection error", "error");
+            }
+        }
+
+        async function moveLatestDown(id) {
+            try {
+                const res = await apiFetch(`/api/latest/${id}/move-down`, { method: "POST" });
+                if (res.ok) {
+                    fetchLatest();
+                } else {
+                    const data = await res.json();
+                    showToast(data.error || "Failed to reorder", "error");
+                }
+            } catch (e) {
+                showToast("Connection error", "error");
+            }
+        }
+
+        function deleteLatestItem(id) {
+            openConfirmModal("Remove from Latest Uploads", "Are you sure you want to remove this item from latest uploads? This won't delete the original content.", async () => {
+                try {
+                    const res = await apiFetch(`/api/latest/${id}`, { method: "DELETE" });
+                    if (res.ok) {
+                        showToast("Item removed from latest uploads", "success");
+                        fetchLatest();
+                    } else {
+                        const data = await res.json();
+                        showToast(data.error || "Failed to remove", "error");
+                    }
+                } catch (e) {
+                    showToast("Connection error", "error");
+                }
+            });
         }
     </script>
 </body>
+
 </html>
