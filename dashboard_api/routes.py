@@ -80,9 +80,10 @@ async def stats_handler(request):
     latest_cursor = series_col.find({}, {"title": 1, "status": 1, "poster_file_id": 1}).sort("_id", -1).limit(5)
     latest_series = []
     async for s in latest_cursor:
+        title = s.get("title", "Untitled")
         latest_series.append({
-            "title": s.get("title", "Untitled"),
-            "title_lower": s.get("title_lower", ""),
+            "title": title,
+            "title_lower": s.get("title_lower") or title.lower(),
             "status": s.get("status", "Ongoing"),
             "poster_file_id": s.get("poster_file_id", "")
         })
@@ -121,12 +122,13 @@ async def get_series_handler(request):
     series_list = []
     async for s in cursor:
         seasons = s.get("seasons", {})
+        title = s.get("title", "")
         series_list.append({
-            "title": s.get("title", ""),
-            "title_lower": s.get("title_lower", ""),
+            "title": title,
+            "title_lower": s.get("title_lower") or title.lower(),
             "description": s.get("description", ""),
             "poster_file_id": s.get("poster_file_id", ""),
-            "status": s.get("status", "Ongoing"), # Backward compatibility default
+            "status": s.get("status", "Ongoing"),
             "seasons_count": len(seasons) if isinstance(seasons, dict) else 0,
             "seasons": seasons,
             "keywords": s.get("keywords", [])
@@ -737,3 +739,383 @@ async def delete_latest_handler(request):
         return web.json_response({"status": "success"})
     else:
         return web.json_response({"error": "Item not found"}, status=404)
+
+# ---------------------------------------------------------------------------
+# ADDITIONAL API ENDPOINTS FOR FLUTTER MOBILE DASHBOARD
+# All endpoints follow existing auth pattern (Bearer token via check_auth)
+# No existing bot logic is modified — only new read/write API surface added.
+# ---------------------------------------------------------------------------
+
+# Lazy DB accessor — avoids circular import (database.py imports bot.Bot)
+def _get_db():
+    from database.database import Rohit
+    from config import DB_URI, DB_NAME
+    if not hasattr(_get_db, '_instance'):
+        _get_db._instance = Rohit(DB_URI, DB_NAME)
+    return _get_db._instance
+
+# --- FILTERS ENDPOINTS ---
+
+@routes.get("/api/filters")
+async def get_filters_handler(request):
+    check_auth(request)
+    from utils.db import filters_col
+    search_q = request.query.get("q", "").strip().lower()
+    filter_query = {}
+    if search_q:
+        filter_query["keyword"] = {"$regex": search_q, "$options": "i"}
+    cursor = filters_col.find(filter_query).sort("keyword", 1)
+    result = []
+    async for f in cursor:
+        result.append({
+            "keyword": f.get("keyword", ""),
+            "caption": f.get("caption", ""),
+            "media_type": f.get("media_type", ""),
+            "file_id": f.get("file_id", ""),
+            "buttons": f.get("buttons", []),
+        })
+    return web.json_response(result)
+
+@routes.post("/api/filters/add")
+async def add_filter_handler(request):
+    check_auth(request)
+    from utils.db import filters_col
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"error": "Invalid JSON"}, status=400)
+
+    keyword = data.get("keyword", "").strip().lower()
+    if not keyword:
+        return web.json_response({"error": "Keyword is required"}, status=400)
+
+    filter_doc = {
+        "keyword": keyword,
+        "caption": data.get("caption", "").strip(),
+        "media_type": data.get("media_type", ""),
+        "file_id": data.get("file_id", ""),
+        "buttons": data.get("buttons", []),
+    }
+    await filters_col.update_one(
+        {"keyword": keyword},
+        {"$set": filter_doc},
+        upsert=True
+    )
+    return web.json_response({"status": "success"})
+
+@routes.put("/api/filters/edit/{keyword}")
+async def edit_filter_handler(request):
+    check_auth(request)
+    from utils.db import filters_col
+    old_keyword = request.match_info["keyword"].lower()
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"error": "Invalid JSON"}, status=400)
+
+    new_keyword = data.get("keyword", old_keyword).strip().lower()
+    # If keyword changes, delete old and insert new
+    if old_keyword != new_keyword:
+        await filters_col.delete_one({"keyword": old_keyword})
+    filter_doc = {
+        "keyword": new_keyword,
+        "caption": data.get("caption", "").strip(),
+        "media_type": data.get("media_type", ""),
+        "file_id": data.get("file_id", ""),
+        "buttons": data.get("buttons", []),
+    }
+    await filters_col.update_one(
+        {"keyword": new_keyword},
+        {"$set": filter_doc},
+        upsert=True
+    )
+    return web.json_response({"status": "success"})
+
+@routes.delete("/api/filters/delete/{keyword}")
+async def delete_filter_handler(request):
+    check_auth(request)
+    from utils.db import filters_col
+    keyword = request.match_info["keyword"].lower()
+    result = await filters_col.delete_one({"keyword": keyword})
+    if result.deleted_count > 0:
+        return web.json_response({"status": "success"})
+    return web.json_response({"error": "Filter not found"}, status=404)
+
+@routes.delete("/api/filters/delete_all")
+async def delete_all_filters_handler(request):
+    check_auth(request)
+    from utils.db import filters_col
+    await filters_col.delete_many({})
+    return web.json_response({"status": "success"})
+
+# --- USERS ENDPOINTS ---
+
+@routes.get("/api/users/count")
+async def get_user_count_handler(request):
+    check_auth(request)
+    users = await _get_db().full_userbase()
+    banned = await _get_db().get_ban_users()
+    return web.json_response({
+        "total_users": len(users),
+        "banned_users": len(banned),
+    })
+
+# --- BANNED USERS ENDPOINTS ---
+
+@routes.get("/api/banned")
+async def get_banned_users_handler(request):
+    check_auth(request)
+    banned_ids = await _get_db().get_ban_users()
+    result = []
+    for uid in banned_ids:
+        result.append({"user_id": uid})
+    return web.json_response(result)
+
+@routes.post("/api/banned/ban")
+async def ban_user_handler(request):
+    check_auth(request)
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"error": "Invalid JSON"}, status=400)
+    user_id = data.get("user_id")
+    if not user_id:
+        return web.json_response({"error": "user_id is required"}, status=400)
+    try:
+        uid = int(user_id)
+    except (ValueError, TypeError):
+        return web.json_response({"error": "Invalid user_id"}, status=400)
+    await _get_db().add_ban_user(uid)
+    return web.json_response({"status": "success"})
+
+@routes.post("/api/banned/unban")
+async def unban_user_handler(request):
+    check_auth(request)
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"error": "Invalid JSON"}, status=400)
+    user_id = data.get("user_id")
+    if not user_id:
+        return web.json_response({"error": "user_id is required"}, status=400)
+    try:
+        uid = int(user_id)
+    except (ValueError, TypeError):
+        return web.json_response({"error": "Invalid user_id"}, status=400)
+    await _get_db().del_ban_user(uid)
+    return web.json_response({"status": "success"})
+
+@routes.post("/api/banned/unban_all")
+async def unban_all_handler(request):
+    check_auth(request)
+    banned_ids = await _get_db().get_ban_users()
+    for uid in banned_ids:
+        await _get_db().del_ban_user(uid)
+    return web.json_response({"status": "success", "removed": len(banned_ids)})
+
+# --- ADMINS ENDPOINTS ---
+
+@routes.get("/api/admins")
+async def get_admins_handler(request):
+    check_auth(request)
+    admin_ids = await _get_db().get_all_admins()
+    result = [{"user_id": uid} for uid in admin_ids]
+    return web.json_response(result)
+
+@routes.post("/api/admins/add")
+async def add_admin_handler(request):
+    check_auth(request)
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"error": "Invalid JSON"}, status=400)
+    user_id = data.get("user_id")
+    if not user_id:
+        return web.json_response({"error": "user_id is required"}, status=400)
+    try:
+        uid = int(user_id)
+    except (ValueError, TypeError):
+        return web.json_response({"error": "Invalid user_id"}, status=400)
+    await _get_db().add_admin(uid)
+    return web.json_response({"status": "success"})
+
+@routes.delete("/api/admins/remove/{user_id}")
+async def remove_admin_handler(request):
+    check_auth(request)
+    try:
+        uid = int(request.match_info["user_id"])
+    except (ValueError, TypeError):
+        return web.json_response({"error": "Invalid user_id"}, status=400)
+    await _get_db().del_admin(uid)
+    return web.json_response({"status": "success"})
+
+@routes.delete("/api/admins/remove_all")
+async def remove_all_admins_handler(request):
+    check_auth(request)
+    admin_ids = await _get_db().get_all_admins()
+    for uid in admin_ids:
+        await _get_db().del_admin(uid)
+    return web.json_response({"status": "success", "removed": len(admin_ids)})
+
+# --- FORCE-SUB CHANNEL ENDPOINTS ---
+
+@routes.get("/api/fsub/channels")
+async def get_fsub_channels_handler(request):
+    check_auth(request)
+    channel_ids = await _get_db().show_channels()
+    result = []
+    for cid in channel_ids:
+        mode = await _get_db().get_channel_mode(cid)
+        result.append({"channel_id": cid, "mode": mode})
+    return web.json_response(result)
+
+@routes.post("/api/fsub/add")
+async def add_fsub_channel_handler(request):
+    check_auth(request)
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"error": "Invalid JSON"}, status=400)
+    channel_id = data.get("channel_id")
+    if not channel_id:
+        return web.json_response({"error": "channel_id is required"}, status=400)
+    try:
+        cid = int(channel_id)
+    except (ValueError, TypeError):
+        return web.json_response({"error": "Invalid channel_id"}, status=400)
+    await _get_db().add_channel(cid)
+    mode = data.get("mode", "off")
+    await _get_db().set_channel_mode(cid, mode)
+    return web.json_response({"status": "success"})
+
+@routes.delete("/api/fsub/remove/{channel_id}")
+async def remove_fsub_channel_handler(request):
+    check_auth(request)
+    try:
+        cid = int(request.match_info["channel_id"])
+    except (ValueError, TypeError):
+        return web.json_response({"error": "Invalid channel_id"}, status=400)
+    await _get_db().rem_channel(cid)
+    return web.json_response({"status": "success"})
+
+@routes.delete("/api/fsub/remove_all")
+async def remove_all_fsub_channels_handler(request):
+    check_auth(request)
+    channel_ids = await _get_db().show_channels()
+    for cid in channel_ids:
+        await _get_db().rem_channel(cid)
+    return web.json_response({"status": "success", "removed": len(channel_ids)})
+
+@routes.post("/api/fsub/set_mode/{channel_id}")
+async def set_fsub_mode_handler(request):
+    check_auth(request)
+    try:
+        cid = int(request.match_info["channel_id"])
+    except (ValueError, TypeError):
+        return web.json_response({"error": "Invalid channel_id"}, status=400)
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"error": "Invalid JSON"}, status=400)
+    mode = data.get("mode", "off")
+    if mode not in ("on", "off"):
+        return web.json_response({"error": "mode must be 'on' or 'off'"}, status=400)
+    await _get_db().set_channel_mode(cid, mode)
+    return web.json_response({"status": "success"})
+
+# --- AUTO-DELETE TIMER ENDPOINTS ---
+
+@routes.get("/api/settings/delete_timer")
+async def get_delete_timer_handler(request):
+    check_auth(request)
+    value = await _get_db().get_del_timer()
+    return web.json_response({"delete_timer": value})
+
+@routes.post("/api/settings/delete_timer")
+async def set_delete_timer_handler(request):
+    check_auth(request)
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"error": "Invalid JSON"}, status=400)
+    value = data.get("value")
+    if value is None:
+        return web.json_response({"error": "value is required"}, status=400)
+    try:
+        seconds = int(value)
+    except (ValueError, TypeError):
+        return web.json_response({"error": "value must be an integer (seconds)"}, status=400)
+    if seconds < 0:
+        return web.json_response({"error": "value must be >= 0"}, status=400)
+    await _get_db().set_del_timer(seconds)
+    return web.json_response({"status": "success", "delete_timer": seconds})
+
+# --- REQUESTS ENDPOINTS ---
+# Requests are stored in the requests collection (utils/request_db.py)
+
+@routes.get("/api/requests")
+async def get_requests_handler(request):
+    check_auth(request)
+    from utils.request_db import requests_col
+    status_filter = request.query.get("status", "").strip()
+    search_q = request.query.get("q", "").strip()
+    filter_query = {}
+    if status_filter:
+        filter_query["status"] = status_filter
+    if search_q:
+        filter_query["keyword"] = {"$regex": search_q, "$options": "i"}
+    cursor = requests_col.find(filter_query).sort("timestamp", -1).limit(200)
+    result = []
+    async for r in cursor:
+        result.append({
+            "message_id": r.get("message_id", 0),
+            "chat_id": r.get("chat_id", 0),
+            "keyword": r.get("keyword", ""),
+            "user_id": r.get("user_id", 0),
+            "name": r.get("name", ""),
+            "username": r.get("username", ""),
+            "status": r.get("status", "Pending"),
+            "timestamp": r.get("timestamp", "").isoformat() if r.get("timestamp") else "",
+        })
+    return web.json_response(result)
+
+@routes.post("/api/requests/update_status")
+async def update_request_status_handler(request):
+    check_auth(request)
+    from utils.request_db import requests_col
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"error": "Invalid JSON"}, status=400)
+    message_id = data.get("message_id")
+    new_status = data.get("status")
+    if not message_id or not new_status:
+        return web.json_response({"error": "message_id and status are required"}, status=400)
+    valid_statuses = ["Pending", "Queue", "Uploading", "Uploaded", "Available",
+                      "Rejected", "Cancelled", "On Hold", "Need Info"]
+    if new_status not in valid_statuses:
+        return web.json_response({"error": f"Invalid status. Must be one of: {valid_statuses}"}, status=400)
+    result = await requests_col.update_one(
+        {"message_id": int(message_id)},
+        {"$set": {"status": new_status}}
+    )
+    if result.matched_count > 0:
+        return web.json_response({"status": "success"})
+    return web.json_response({"error": "Request not found"}, status=404)
+
+@routes.get("/api/requests/stats")
+async def get_requests_stats_handler(request):
+    check_auth(request)
+    from utils.request_db import requests_col
+    total = await requests_col.count_documents({})
+    pending = await requests_col.count_documents({"status": "Pending"})
+    queue = await requests_col.count_documents({"status": "Queue"})
+    uploaded = await requests_col.count_documents({"status": "Uploaded"})
+    rejected = await requests_col.count_documents({"status": "Rejected"})
+    return web.json_response({
+        "total": total,
+        "pending": pending,
+        "queue": queue,
+        "uploaded": uploaded,
+        "rejected": rejected,
+    })
