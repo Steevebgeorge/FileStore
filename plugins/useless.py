@@ -46,8 +46,8 @@ WAIT_MSG = "<b>Working....</b>"
 @Bot.on_message(filters.command('users') & filters.private & admin)
 async def get_users(client: Bot, message: Message):
     msg = await client.send_message(chat_id=message.chat.id, text=WAIT_MSG)
-    users = await db.full_userbase()
-    await msg.edit(f"{len(users)} users are using this bot")
+    count = await db.total_users_count()
+    await msg.edit(f"{count} users are using this bot")
 
 # Don't Remove Credit @CodeFlix_Bots, @rohit_1888
 # Ask Doubt on telegram @CodeflixSupport

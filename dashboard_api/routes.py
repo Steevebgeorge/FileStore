@@ -1,6 +1,8 @@
 from aiohttp import web
 import uuid
 import io
+import time
+import asyncio
 import logging
 from bson import ObjectId
 from utils.series_db import series_col
@@ -13,6 +15,49 @@ logger = logging.getLogger(__name__)
 # Keep active sessions in memory
 ACTIVE_SESSIONS = set()
 ADMIN_PASSWORD = "steeve6433"
+
+# In-memory stats cache (TTL 5s)
+_STATS_CACHE = {
+    "timestamp": 0,
+    "data": None
+}
+_STATS_CACHE_TTL = 5
+
+def invalidate_stats_cache():
+    _STATS_CACHE["timestamp"] = 0
+    _STATS_CACHE["data"] = None
+
+async def ensure_db_indexes():
+    try:
+        from utils.series_db import series_col
+        from utils.group_db import groups_col
+        from utils.trending_db import trending_col
+        from utils.latest_db import latest_col
+        from utils.request_db import requests_col
+        from utils.db import filters_col
+        
+        await series_col.create_index("title_lower", background=True)
+        await series_col.create_index("status", background=True)
+        await series_col.create_index("keywords", background=True)
+        await series_col.create_index([("_id", -1)], background=True)
+
+        await groups_col.create_index("name_lower", background=True)
+        await groups_col.create_index("keywords", background=True)
+
+        await filters_col.create_index("keyword", background=True)
+
+        await trending_col.create_index("position", background=True)
+        await trending_col.create_index("title_lower", background=True)
+
+        await latest_col.create_index("position", background=True)
+        await latest_col.create_index("title_lower", background=True)
+
+        await requests_col.create_index([("timestamp", -1)], background=True)
+        await requests_col.create_index([("status", 1), ("timestamp", -1)], background=True)
+        await requests_col.create_index("message_id", background=True)
+        logger.info("Database indexes ensured successfully")
+    except Exception as e:
+        logger.warning(f"Error creating indexes: {e}")
 
 routes = web.RouteTableDef()
 
@@ -59,45 +104,119 @@ async def logout_handler(request):
 async def stats_handler(request):
     check_auth(request)
 
-    # Calculate statistics
-    total_series = await series_col.count_documents({})
-    total_groups = await groups_col.count_documents({})
-    ongoing_series = await series_col.count_documents({"status": "Ongoing"})
-    completed_series = await series_col.count_documents({"status": "Completed"})
+    now = time.time()
+    if _STATS_CACHE["data"] and (now - _STATS_CACHE["timestamp"]) < _STATS_CACHE_TTL:
+        return web.json_response(_STATS_CACHE["data"])
 
-    # Sum total seasons across all series
-    total_seasons = 0
-    async for doc in series_col.find({}, {"seasons": 1}):
-        seasons = doc.get("seasons")
-        if isinstance(seasons, dict):
-            total_seasons += len(seasons)
+    async def get_seasons_count():
+        try:
+            pipeline = [
+                {"$project": {
+                    "count": {
+                        "$cond": [
+                            {"$eq": [{"$type": "$seasons"}, "object"]},
+                            {"$size": {"$objectToArray": "$seasons"}},
+                            0
+                        ]
+                    }
+                }},
+                {"$group": {"_id": None, "total": {"$sum": "$count"}}}
+            ]
+            agg = await series_col.aggregate(pipeline).to_list(length=1)
+            if agg:
+                return agg[0].get("total", 0)
+        except Exception:
+            pass
+        total_seasons = 0
+        async for doc in series_col.find({}, {"seasons": 1}):
+            seasons = doc.get("seasons")
+            if isinstance(seasons, dict):
+                total_seasons += len(seasons)
+        return total_seasons
 
-    # Count trending and latest items
-    total_trending = await trending_col.count_documents({})
-    total_latest = await latest_col.count_documents({})
+    async def get_latest_5():
+        latest_cursor = series_col.find(
+            {},
+            {"title": 1, "title_lower": 1, "status": 1, "poster_file_id": 1}
+        ).sort("_id", -1).limit(5)
+        latest_series = []
+        async for s in latest_cursor:
+            title = s.get("title", "Untitled")
+            latest_series.append({
+                "title": title,
+                "title_lower": s.get("title_lower") or title.lower(),
+                "status": s.get("status", "Ongoing"),
+                "poster_file_id": s.get("poster_file_id", "")
+            })
+        return latest_series
 
-    # Get latest added series (last 5)
-    latest_cursor = series_col.find({}, {"title": 1, "status": 1, "poster_file_id": 1}).sort("_id", -1).limit(5)
-    latest_series = []
-    async for s in latest_cursor:
-        title = s.get("title", "Untitled")
-        latest_series.append({
-            "title": title,
-            "title_lower": s.get("title_lower") or title.lower(),
-            "status": s.get("status", "Ongoing"),
-            "poster_file_id": s.get("poster_file_id", "")
-        })
+    db = _get_db()
+    from utils.db import filters_col
+    from utils.request_db import requests_col
 
-    return web.json_response({
-        "total_series": total_series,
-        "total_groups": total_groups,
-        "ongoing_series": ongoing_series,
-        "completed_series": completed_series,
-        "total_seasons": total_seasons,
-        "total_trending": total_trending,
-        "total_latest": total_latest,
-        "latest_series": latest_series
-    })
+    (
+        total_series,
+        total_groups,
+        ongoing_series,
+        completed_series,
+        total_seasons,
+        total_trending,
+        total_latest,
+        latest_series,
+        total_users,
+        banned_users,
+        pending_requests,
+        queue_requests,
+        uploaded_requests,
+        rejected_requests,
+        total_filters,
+        total_fsub_channels,
+        delete_timer,
+    ) = await asyncio.gather(
+        series_col.count_documents({}),
+        groups_col.count_documents({}),
+        series_col.count_documents({"status": "Ongoing"}),
+        series_col.count_documents({"status": "Completed"}),
+        get_seasons_count(),
+        trending_col.count_documents({}),
+        latest_col.count_documents({}),
+        get_latest_5(),
+        db.total_users_count(),
+        db.total_banned_count(),
+        requests_col.count_documents({"status": "Pending"}),
+        requests_col.count_documents({"status": "Queue"}),
+        requests_col.count_documents({"status": "Uploaded"}),
+        requests_col.count_documents({"status": "Rejected"}),
+        filters_col.count_documents({}),
+        db.fsub_data.count_documents({}),
+        db.get_del_timer(),
+        return_exceptions=True
+    )
+
+    payload = {
+        "total_series": total_series if isinstance(total_series, int) else 0,
+        "total_groups": total_groups if isinstance(total_groups, int) else 0,
+        "ongoing_series": ongoing_series if isinstance(ongoing_series, int) else 0,
+        "completed_series": completed_series if isinstance(completed_series, int) else 0,
+        "total_seasons": total_seasons if isinstance(total_seasons, int) else 0,
+        "total_trending": total_trending if isinstance(total_trending, int) else 0,
+        "total_latest": total_latest if isinstance(total_latest, int) else 0,
+        "latest_series": latest_series if isinstance(latest_series, list) else [],
+        "total_users": total_users if isinstance(total_users, int) else 0,
+        "banned_users": banned_users if isinstance(banned_users, int) else 0,
+        "pending_requests": pending_requests if isinstance(pending_requests, int) else 0,
+        "queue_requests": queue_requests if isinstance(queue_requests, int) else 0,
+        "uploaded_requests": uploaded_requests if isinstance(uploaded_requests, int) else 0,
+        "rejected_requests": rejected_requests if isinstance(rejected_requests, int) else 0,
+        "total_filters": total_filters if isinstance(total_filters, int) else 0,
+        "total_fsub_channels": total_fsub_channels if isinstance(total_fsub_channels, int) else 0,
+        "delete_timer": delete_timer if isinstance(delete_timer, int) else 0,
+    }
+
+    _STATS_CACHE["timestamp"] = now
+    _STATS_CACHE["data"] = payload
+
+    return web.json_response(payload)
 
 # --- SERIES CRUD ENDPOINTS ---
 
@@ -416,10 +535,23 @@ async def get_trending_handler(request):
         filter_query["enabled"] = enabled_filter == "true"
 
     cursor = trending_col.find(filter_query).sort("position", 1)
+    items = await cursor.to_list(length=500)
+    if not items:
+        return web.json_response([])
+
+    title_lowers = [item.get("title_lower") for item in items if item.get("title_lower")]
+    series_map = {}
+    if title_lowers:
+        series_cursor = series_col.find(
+            {"title_lower": {"$in": title_lowers}},
+            {"title": 1, "description": 1, "poster_file_id": 1, "title_lower": 1}
+        )
+        async for s in series_cursor:
+            series_map[s.get("title_lower")] = s
+
     trending_list = []
-    async for item in cursor:
-        # Get content details from series
-        content_data = await series_col.find_one({"title_lower": item.get("title_lower")})
+    for item in items:
+        content_data = series_map.get(item.get("title_lower"))
         if content_data:
             trending_list.append({
                 "_id": str(item["_id"]),
@@ -578,18 +710,29 @@ async def get_latest_handler(request):
     
     query_params = request.query
     search_q = query_params.get("q", "").strip().lower()
-    enabled_filter = query_params.get("enabled", "").strip()
 
     filter_query = {}
     if search_q:
         filter_query["title_lower"] = {"$regex": search_q, "$options": "i"}
-    # Latest uploads don't have enabled field in the current schema
-    
+
     cursor = latest_col.find(filter_query).sort("position", 1)
+    items = await cursor.to_list(length=500)
+    if not items:
+        return web.json_response([])
+
+    title_lowers = [item.get("title_lower") for item in items if item.get("title_lower")]
+    series_map = {}
+    if title_lowers:
+        series_cursor = series_col.find(
+            {"title_lower": {"$in": title_lowers}},
+            {"title": 1, "description": 1, "poster_file_id": 1, "title_lower": 1}
+        )
+        async for s in series_cursor:
+            series_map[s.get("title_lower")] = s
+
     latest_list = []
-    async for item in cursor:
-        # Get content details from series
-        content_data = await series_col.find_one({"title_lower": item.get("title_lower")})
+    for item in items:
+        content_data = series_map.get(item.get("title_lower"))
         if content_data:
             latest_list.append({
                 "_id": str(item["_id"]),
@@ -599,7 +742,7 @@ async def get_latest_handler(request):
                 "description": content_data.get("description", ""),
                 "poster_file_id": content_data.get("poster_file_id", ""),
                 "order": item.get("position", 0),
-                "enabled": item.get("enabled", True)  # Default to true for latest uploads
+                "enabled": item.get("enabled", True)
             })
 
     return web.json_response(latest_list)
@@ -853,11 +996,11 @@ async def delete_all_filters_handler(request):
 @routes.get("/api/users/count")
 async def get_user_count_handler(request):
     check_auth(request)
-    users = await _get_db().full_userbase()
-    banned = await _get_db().get_ban_users()
+    total_users = await _get_db().total_users_count()
+    banned = await _get_db().total_banned_count()
     return web.json_response({
-        "total_users": len(users),
-        "banned_users": len(banned),
+        "total_users": total_users,
+        "banned_users": banned,
     })
 
 # --- BANNED USERS ENDPOINTS ---
@@ -962,12 +1105,8 @@ async def remove_all_admins_handler(request):
 @routes.get("/api/fsub/channels")
 async def get_fsub_channels_handler(request):
     check_auth(request)
-    channel_ids = await _get_db().show_channels()
-    result = []
-    for cid in channel_ids:
-        mode = await _get_db().get_channel_mode(cid)
-        result.append({"channel_id": cid, "mode": mode})
-    return web.json_response(result)
+    channels = await _get_db().get_all_channels_with_modes()
+    return web.json_response(channels)
 
 @routes.post("/api/fsub/add")
 async def add_fsub_channel_handler(request):

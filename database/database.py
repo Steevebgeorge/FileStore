@@ -48,6 +48,9 @@ class Rohit:
         user_ids = [doc['_id'] for doc in user_docs]
         return user_ids
 
+    async def total_users_count(self):
+        return await self.user_data.count_documents({})
+
     async def del_user(self, user_id: int):
         await self.user_data.delete_one({'_id': user_id})
         return
@@ -94,6 +97,9 @@ class Rohit:
         user_ids = [doc['_id'] for doc in users_docs]
         return user_ids
 
+    async def total_banned_count(self):
+        return await self.banned_user_data.count_documents({})
+
 
 
     # AUTO DELETE TIMER SETTINGS
@@ -130,6 +136,10 @@ class Rohit:
         channel_docs = await self.fsub_data.find().to_list(length=None)
         channel_ids = [doc['_id'] for doc in channel_docs]
         return channel_ids
+
+    async def get_all_channels_with_modes(self):
+        channel_docs = await self.fsub_data.find().to_list(length=None)
+        return [{'channel_id': doc['_id'], 'mode': doc.get('mode', 'off')} for doc in channel_docs]
 
     
 # Get current mode of a channel
