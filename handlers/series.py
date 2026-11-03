@@ -10,7 +10,9 @@ from utils.series_db import (
     update_series_title, update_series_description, update_series_poster,
     add_season_to_series, remove_season_from_series,
     add_quality_to_season, remove_quality_from_season,
-    add_keyword_to_series, remove_keyword_from_series
+    add_keyword_to_series, remove_keyword_from_series,
+    add_episode_to_series, remove_episode_from_series,
+    add_quality_to_episode, remove_quality_from_episode
 )
 
 def is_admin(user_id: int) -> bool:
@@ -46,6 +48,90 @@ def quality_keyboard(qualities: dict, title_lower: str, season: str):
         callback_data=f"backtoseasons:{title_lower}"
     )])
     return InlineKeyboardMarkup(buttons)
+def episodes_keyboard(episodes: dict, title_lower: str, season: str, has_batch: bool = False, page: int = 1):
+    import re
+    buttons = []
+    if has_batch:
+        buttons.append([InlineKeyboardButton(
+            text="📦 Full Season Batch",
+            callback_data=f"batch:{title_lower}:{season}"
+        )])
+
+    def natural_sort_key(s):
+        return [int(part) if part.isdigit() else part.lower() for part in re.split(r'(\d+)', s)]
+
+    ep_keys = sorted(episodes.keys(), key=natural_sort_key)
+    per_page = 16
+    total_pages = max(1, (len(ep_keys) + per_page - 1) // per_page)
+    page = max(1, min(page, total_pages))
+    start_idx = (page - 1) * per_page
+    current_eps = ep_keys[start_idx:start_idx + per_page]
+
+    row = []
+    for ep in current_eps:
+        btn_text = ep
+        if btn_text.lower().startswith("episode "):
+            btn_text = "Ep " + btn_text[8:]
+        elif btn_text.lower().startswith("ep "):
+            btn_text = ep
+        row.append(InlineKeyboardButton(
+            text=btn_text,
+            callback_data=f"ep:{title_lower}:{season}:{ep}"
+        ))
+        if len(row) == 4:
+            buttons.append(row)
+            row = []
+    if row:
+        buttons.append(row)
+
+    if total_pages > 1:
+        nav_row = []
+        if page > 1:
+            nav_row.append(InlineKeyboardButton("◀️ Prev", callback_data=f"eppage:{title_lower}:{season}:{page - 1}"))
+        nav_row.append(InlineKeyboardButton(f"{page}/{total_pages}", callback_data="noop"))
+        if page < total_pages:
+            nav_row.append(InlineKeyboardButton("Next ▶️", callback_data=f"eppage:{title_lower}:{season}:{page + 1}"))
+        buttons.append(nav_row)
+
+    buttons.append([InlineKeyboardButton(
+        text="⬅️ Back to Seasons",
+        callback_data=f"backtoseasons:{title_lower}"
+    )])
+    return InlineKeyboardMarkup(buttons)
+
+def episode_quality_keyboard(qualities: dict, title_lower: str, season: str, episode: str):
+    buttons = []
+    row = []
+    for quality, link in qualities.items():
+        row.append(InlineKeyboardButton(text=quality, url=link))
+        if len(row) == 3:
+            buttons.append(row)
+            row = []
+    if row:
+        buttons.append(row)
+    buttons.append([InlineKeyboardButton(
+        text="⬅️ Back to Episodes",
+        callback_data=f"backtoeps:{title_lower}:{season}"
+    )])
+    return InlineKeyboardMarkup(buttons)
+
+def batch_quality_keyboard(qualities: dict, title_lower: str, season: str, has_episodes: bool):
+    buttons = []
+    row = []
+    for quality, link in qualities.items():
+        row.append(InlineKeyboardButton(text=quality, url=link))
+        if len(row) == 3:
+            buttons.append(row)
+            row = []
+    if row:
+        buttons.append(row)
+    back_target = f"backtoeps:{title_lower}:{season}" if has_episodes else f"backtoseasons:{title_lower}"
+    buttons.append([InlineKeyboardButton(
+        text="⬅️ Back",
+        callback_data=back_target
+    )])
+    return InlineKeyboardMarkup(buttons)
+
 
 async def send_series_card(message: Message, series: dict, bot_username: str):
     title = series["title"]
@@ -348,6 +434,34 @@ def register_series(app: Client):
                 reply += f"⚠️ Not found or protected: <code>{', '.join(skipped)}</code>"
             await message.reply_text(reply or "⚠️ Nothing changed.")
 
+        # addepisode
+        elif action == "addepisode":
+            if len(segments) < 6:
+                return await message.reply_text(
+                    "Usage: <code>/editseries Title | addepisode | S1 | Episode 1 | 720p | https://t.me/...</code>"
+                )
+            season_name = segments[2].strip()
+            episode_name = segments[3].strip()
+            quality = segments[4].strip()
+            link = segments[5].strip()
+            await add_quality_to_episode(title_lower, season_name, episode_name, quality, link)
+            await message.reply_text(
+                f"✅ <b>{season_name} {episode_name} — {quality}</b> added to {series['title']}."
+            )
+
+        # delepisode
+        elif action == "delepisode":
+            if len(segments) < 4:
+                return await message.reply_text(
+                    "Usage: <code>/editseries Title | delepisode | S1 | Episode 1</code>"
+                )
+            season_name = segments[2].strip()
+            episode_name = segments[3].strip()
+            await remove_episode_from_series(title_lower, season_name, episode_name)
+            await message.reply_text(
+                f"✅ <b>{season_name} {episode_name}</b> removed from {series['title']}."
+            )
+
         else:
             await message.reply_text(f"❌ Unknown action <code>{action}</code>. See /editseries for usage.")
 
@@ -361,10 +475,26 @@ def register_series(app: Client):
         series = await get_series_by_title(title_lower)
         if not series:
             return await query.answer("❌ Series not found.", show_alert=True)
-        qualities = series["seasons"].get(season, {})
-        if not qualities:
+
+        episodes = series.get("episodes", {}).get(season, {})
+        batch_qualities = series.get("seasons", {}).get(season, {})
+
+        if episodes:
+            has_batch = bool(batch_qualities)
+            keyboard = episodes_keyboard(episodes, title_lower, season, has_batch=has_batch, page=1)
+            caption = f"<b>🎬 {series['title']} — {season}</b>\n\n<b>Select an episode:</b>"
+            try:
+                await query.message.edit_caption(caption=caption, reply_markup=keyboard)
+            except Exception:
+                try:
+                    await query.message.edit_text(text=caption, reply_markup=keyboard)
+                except Exception:
+                    await query.message.reply_text(caption, reply_markup=keyboard)
+            return await query.answer()
+
+        if not batch_qualities:
             return await query.answer("❌ No qualities found.", show_alert=True)
-        keyboard = quality_keyboard(qualities, title_lower, season)
+        keyboard = quality_keyboard(batch_qualities, title_lower, season)
         caption = f"<b>🎬 {series['title']} — {season}</b>\n\n<b>Select quality:</b>"
         try:
             await query.message.edit_caption(caption=caption, reply_markup=keyboard)
@@ -373,6 +503,99 @@ def register_series(app: Client):
                 await query.message.edit_text(text=caption, reply_markup=keyboard)
             except Exception:
                 await query.message.reply_text(caption, reply_markup=keyboard)
+        await query.answer()
+
+    @app.on_callback_query(filters.regex(r"^eppage:"))
+    async def eppage_callback(client, query: CallbackQuery):
+        parts = query.data.split(":", 3)
+        if len(parts) < 4:
+            return await query.answer()
+        title_lower, season, page_str = parts[1], parts[2], parts[3]
+        series = await get_series_by_title(title_lower)
+        if not series:
+            return await query.answer("❌ Not found.", show_alert=True)
+        episodes = series.get("episodes", {}).get(season, {})
+        batch_qualities = series.get("seasons", {}).get(season, {})
+        keyboard = episodes_keyboard(episodes, title_lower, season, has_batch=bool(batch_qualities), page=int(page_str))
+        caption = f"<b>🎬 {series['title']} — {season}</b>\n\n<b>Select an episode:</b>"
+        try:
+            await query.message.edit_caption(caption=caption, reply_markup=keyboard)
+        except Exception:
+            try:
+                await query.message.edit_text(text=caption, reply_markup=keyboard)
+            except Exception:
+                pass
+        await query.answer()
+
+    @app.on_callback_query(filters.regex(r"^ep:"))
+    async def ep_callback(client, query: CallbackQuery):
+        parts = query.data.split(":", 3)
+        if len(parts) < 4:
+            return await query.answer("❌ Invalid data.", show_alert=True)
+        title_lower, season, episode = parts[1], parts[2], parts[3]
+        series = await get_series_by_title(title_lower)
+        if not series:
+            return await query.answer("❌ Not found.", show_alert=True)
+        ep_qualities = series.get("episodes", {}).get(season, {}).get(episode, {})
+        if not ep_qualities:
+            return await query.answer("❌ No qualities found for this episode.", show_alert=True)
+        keyboard = episode_quality_keyboard(ep_qualities, title_lower, season, episode)
+        caption = f"<b>🎬 {series['title']} — {season} {episode}</b>\n\n<b>Select quality:</b>"
+        try:
+            await query.message.edit_caption(caption=caption, reply_markup=keyboard)
+        except Exception:
+            try:
+                await query.message.edit_text(text=caption, reply_markup=keyboard)
+            except Exception:
+                await query.message.reply_text(caption, reply_markup=keyboard)
+        await query.answer()
+
+    @app.on_callback_query(filters.regex(r"^batch:"))
+    async def batch_callback(client, query: CallbackQuery):
+        parts = query.data.split(":", 2)
+        if len(parts) < 3:
+            return await query.answer("❌ Invalid data.", show_alert=True)
+        title_lower, season = parts[1], parts[2]
+        series = await get_series_by_title(title_lower)
+        if not series:
+            return await query.answer("❌ Not found.", show_alert=True)
+        batch_qualities = series.get("seasons", {}).get(season, {})
+        has_episodes = bool(series.get("episodes", {}).get(season, {}))
+        keyboard = batch_quality_keyboard(batch_qualities, title_lower, season, has_episodes)
+        caption = f"<b>🎬 {series['title']} — {season} (Full Batch)</b>\n\n<b>Select quality:</b>"
+        try:
+            await query.message.edit_caption(caption=caption, reply_markup=keyboard)
+        except Exception:
+            try:
+                await query.message.edit_text(text=caption, reply_markup=keyboard)
+            except Exception:
+                pass
+        await query.answer()
+
+    @app.on_callback_query(filters.regex(r"^backtoeps:"))
+    async def backtoeps_callback(client, query: CallbackQuery):
+        parts = query.data.split(":", 2)
+        if len(parts) < 3:
+            return await query.answer()
+        title_lower, season = parts[1], parts[2]
+        series = await get_series_by_title(title_lower)
+        if not series:
+            return await query.answer("❌ Not found.", show_alert=True)
+        episodes = series.get("episodes", {}).get(season, {})
+        batch_qualities = series.get("seasons", {}).get(season, {})
+        keyboard = episodes_keyboard(episodes, title_lower, season, has_batch=bool(batch_qualities), page=1)
+        caption = f"<b>🎬 {series['title']} — {season}</b>\n\n<b>Select an episode:</b>"
+        try:
+            await query.message.edit_caption(caption=caption, reply_markup=keyboard)
+        except Exception:
+            try:
+                await query.message.edit_text(text=caption, reply_markup=keyboard)
+            except Exception:
+                pass
+        await query.answer()
+
+    @app.on_callback_query(filters.regex(r"^noop$"))
+    async def noop_callback(client, query: CallbackQuery):
         await query.answer()
 
     @app.on_callback_query(filters.regex(r"^backtoseasons:"))

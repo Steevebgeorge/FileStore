@@ -6,21 +6,25 @@ db = client["filterbot"]
 series_col = db["series"]
 
 # ── Save a new series ──────────────────────────────────────────────────────────
-async def save_series(title, poster_file_id, description, seasons_data, keywords=None):
+async def save_series(title, poster_file_id, description, seasons_data, keywords=None, episodes_data=None):
     title_lower = title.strip().lower()
     if keywords is None:
         keywords = []
     all_keywords = list(set([title_lower] + [k.strip().lower() for k in keywords if k.strip()]))
+    set_data = {
+        "title": title.strip(),
+        "title_lower": title_lower,
+        "poster_file_id": poster_file_id,
+        "description": description,
+        "seasons": seasons_data,
+        "keywords": all_keywords
+    }
+    if episodes_data is not None:
+        set_data["episodes"] = episodes_data
+
     await series_col.update_one(
         {"title_lower": title_lower},
-        {"$set": {
-            "title": title.strip(),
-            "title_lower": title_lower,
-            "poster_file_id": poster_file_id,
-            "description": description,
-            "seasons": seasons_data,
-            "keywords": all_keywords
-        }},
+        {"$set": set_data},
         upsert=True
     )
 
@@ -238,5 +242,37 @@ async def remove_keyword_from_series(title_lower, keyword):
     result = await series_col.update_one(
         {"title_lower": title_lower},
         {"$pull": {"keywords": keyword.strip().lower()}}
+    )
+    return result.modified_count > 0
+
+# ── Edit: add/update an episode in a season ──────────────────────────────────
+async def add_episode_to_series(title_lower, season_name, episode_name, qualities_dict):
+    result = await series_col.update_one(
+        {"title_lower": title_lower.strip().lower()},
+        {"$set": {f"episodes.{season_name}.{episode_name}": qualities_dict}}
+    )
+    return result.modified_count > 0
+
+# ── Edit: remove an episode from a season ───────────────────────────────────
+async def remove_episode_from_series(title_lower, season_name, episode_name):
+    result = await series_col.update_one(
+        {"title_lower": title_lower.strip().lower()},
+        {"$unset": {f"episodes.{season_name}.{episode_name}": ""}}
+    )
+    return result.modified_count > 0
+
+# ── Edit: add a quality to an episode ─────────────────────────────────────────
+async def add_quality_to_episode(title_lower, season_name, episode_name, quality, link):
+    result = await series_col.update_one(
+        {"title_lower": title_lower.strip().lower()},
+        {"$set": {f"episodes.{season_name}.{episode_name}.{quality}": link}}
+    )
+    return result.modified_count > 0
+
+# ── Edit: remove a quality from an episode ──────────────────────────────────
+async def remove_quality_from_episode(title_lower, season_name, episode_name, quality):
+    result = await series_col.update_one(
+        {"title_lower": title_lower.strip().lower()},
+        {"$unset": {f"episodes.{season_name}.{episode_name}.{quality}": ""}}
     )
     return result.modified_count > 0

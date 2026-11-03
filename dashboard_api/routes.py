@@ -134,6 +134,19 @@ async def stats_handler(request):
                 total_seasons += len(seasons)
         return total_seasons
 
+    async def get_episodes_count():
+        try:
+            total_episodes = 0
+            async for doc in series_col.find({"episodes": {"$exists": True, "$ne": {}}}, {"episodes": 1}):
+                eps = doc.get("episodes")
+                if isinstance(eps, dict):
+                    for s_eps in eps.values():
+                        if isinstance(s_eps, dict):
+                            total_episodes += len(s_eps)
+            return total_episodes
+        except Exception:
+            return 0
+
     async def get_latest_5():
         latest_cursor = series_col.find(
             {},
@@ -160,6 +173,7 @@ async def stats_handler(request):
         ongoing_series,
         completed_series,
         total_seasons,
+        total_episodes,
         total_trending,
         total_latest,
         latest_series,
@@ -178,6 +192,7 @@ async def stats_handler(request):
         series_col.count_documents({"status": "Ongoing"}),
         series_col.count_documents({"status": "Completed"}),
         get_seasons_count(),
+        get_episodes_count(),
         trending_col.count_documents({}),
         latest_col.count_documents({}),
         get_latest_5(),
@@ -199,6 +214,7 @@ async def stats_handler(request):
         "ongoing_series": ongoing_series if isinstance(ongoing_series, int) else 0,
         "completed_series": completed_series if isinstance(completed_series, int) else 0,
         "total_seasons": total_seasons if isinstance(total_seasons, int) else 0,
+        "total_episodes": total_episodes if isinstance(total_episodes, int) else 0,
         "total_trending": total_trending if isinstance(total_trending, int) else 0,
         "total_latest": total_latest if isinstance(total_latest, int) else 0,
         "latest_series": latest_series if isinstance(latest_series, list) else [],
@@ -250,6 +266,7 @@ async def get_series_handler(request):
             "status": s.get("status", "Ongoing"),
             "seasons_count": len(seasons) if isinstance(seasons, dict) else 0,
             "seasons": seasons,
+            "episodes": s.get("episodes", {}),
             "keywords": s.get("keywords", [])
         })
 
@@ -276,6 +293,7 @@ async def add_series_handler(request):
     description = data.get("description", "").strip()
     status = data.get("status", "Ongoing")
     seasons = data.get("seasons", {})
+    episodes = data.get("episodes", {})
     keywords = data.get("keywords", [])
 
     # Ensure keywords includes title_lower
@@ -288,8 +306,10 @@ async def add_series_handler(request):
         "description": description,
         "status": status,
         "seasons": seasons,
+        "episodes": episodes,
         "keywords": all_keywords
     })
+    invalidate_stats_cache()
 
     return web.json_response({"status": "success", "title_lower": title_lower})
 
@@ -324,19 +344,24 @@ async def edit_series_handler(request):
     # Ensure keywords includes new_title_lower
     all_keywords = list(set([new_title_lower] + [k.strip().lower() for k in keywords if k.strip()]))
 
+    update_fields = {
+        "title": title,
+        "title_lower": new_title_lower,
+        "poster_file_id": poster_file_id,
+        "description": description,
+        "status": status,
+        "seasons": seasons,
+        "keywords": all_keywords
+    }
+    if "episodes" in data:
+        update_fields["episodes"] = data["episodes"]
+
     # Perform updates on the document
     await series_col.update_one(
         {"title_lower": old_title_lower},
-        {"$set": {
-            "title": title,
-            "title_lower": new_title_lower,
-            "poster_file_id": poster_file_id,
-            "description": description,
-            "status": status,
-            "seasons": seasons,
-            "keywords": all_keywords
-        }}
+        {"$set": update_fields}
     )
+    invalidate_stats_cache()
 
     # Cascading Update: If title_lower changed, update references in groups
     if old_title_lower != new_title_lower:
@@ -356,6 +381,7 @@ async def delete_series_handler(request):
     # Delete the series
     result = await series_col.delete_one({"title_lower": title_lower})
     if result.deleted_count > 0:
+        invalidate_stats_cache()
         # Also clean up references in groups
         await groups_col.update_many(
             {"series": title_lower},
@@ -364,6 +390,88 @@ async def delete_series_handler(request):
         return web.json_response({"status": "success"})
     else:
         return web.json_response({"error": "Series not found"}, status=404)
+
+
+@routes.post("/api/series/{title_lower}/episodes/add")
+async def add_series_episode_handler(request):
+    check_auth(request)
+    import urllib.parse
+    title_lower = urllib.parse.unquote(request.match_info["title_lower"]).strip().lower()
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"error": "Invalid JSON"}, status=400)
+
+    season = data.get("season", "").strip()
+    episode = data.get("episode", "").strip()
+    qualities = data.get("qualities", {})
+
+    if not season or not episode or not qualities:
+        return web.json_response({"error": "season, episode, and qualities are required"}, status=400)
+
+    from utils.series_db import add_episode_to_series
+    success = await add_episode_to_series(title_lower, season, episode, qualities)
+    if success:
+        invalidate_stats_cache()
+        return web.json_response({"status": "success", "season": season, "episode": episode})
+    return web.json_response({"error": "Series not found or update failed"}, status=404)
+
+@routes.delete("/api/series/{title_lower}/episodes/{season}/{episode}")
+async def delete_series_episode_handler(request):
+    check_auth(request)
+    import urllib.parse
+    title_lower = urllib.parse.unquote(request.match_info["title_lower"]).strip().lower()
+    season = urllib.parse.unquote(request.match_info["season"]).strip()
+    episode = urllib.parse.unquote(request.match_info["episode"]).strip()
+
+    from utils.series_db import remove_episode_from_series
+    success = await remove_episode_from_series(title_lower, season, episode)
+    if success:
+        invalidate_stats_cache()
+        return web.json_response({"status": "success"})
+    return web.json_response({"error": "Episode not found"}, status=404)
+
+@routes.post("/api/series/{title_lower}/episodes/quality/add")
+async def add_series_episode_quality_handler(request):
+    check_auth(request)
+    import urllib.parse
+    title_lower = urllib.parse.unquote(request.match_info["title_lower"]).strip().lower()
+    try:
+        data = await request.json()
+    except Exception:
+        return web.json_response({"error": "Invalid JSON"}, status=400)
+
+    season = data.get("season", "").strip()
+    episode = data.get("episode", "").strip()
+    quality = data.get("quality", "").strip()
+    link = data.get("link", "").strip()
+
+    if not season or not episode or not quality or not link:
+        return web.json_response({"error": "season, episode, quality, and link are required"}, status=400)
+
+    from utils.series_db import add_quality_to_episode
+    success = await add_quality_to_episode(title_lower, season, episode, quality, link)
+    if success:
+        invalidate_stats_cache()
+        return web.json_response({"status": "success", "season": season, "episode": episode, "quality": quality})
+    return web.json_response({"error": "Series or episode not found or update failed"}, status=404)
+
+@routes.delete("/api/series/{title_lower}/episodes/{season}/{episode}/quality/{quality}")
+async def delete_series_episode_quality_handler(request):
+    check_auth(request)
+    import urllib.parse
+    title_lower = urllib.parse.unquote(request.match_info["title_lower"]).strip().lower()
+    season = urllib.parse.unquote(request.match_info["season"]).strip()
+    episode = urllib.parse.unquote(request.match_info["episode"]).strip()
+    quality = urllib.parse.unquote(request.match_info["quality"]).strip()
+
+    from utils.series_db import remove_quality_from_episode
+    success = await remove_quality_from_episode(title_lower, season, episode, quality)
+    if success:
+        invalidate_stats_cache()
+        return web.json_response({"status": "success"})
+    return web.json_response({"error": "Quality not found"}, status=404)
+
 
 # --- GROUPS CRUD ENDPOINTS ---
 
